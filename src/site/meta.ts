@@ -33,6 +33,7 @@ export const meta: DemoMeta = {
       'Dark roast mode that follows the device and is remembered',
       'Compare up to three coffees: roast, origin, process, altitude and cup price',
       'Cost-per-cup calculator: monthly and yearly saving against a cafe habit',
+      'Gift box: three different bags, a ribbon and a note, added to the basket at shop prices',
     ],
     ar: [
       'متجر مع تصفية حسب المنشأ والتحميص وطريقة التحضير',
@@ -49,12 +50,13 @@ export const meta: DemoMeta = {
       'وضع تحميص غامق يتبع جهازك ويتذكر اختيارك',
       'مقارنة حتى ثلاث قهوات: التحميص والمنشأ والمعالجة والارتفاع وسعر الفنجان',
       'حاسبة تكلفة الفنجان: التوفير الشهري والسنوي مقارنة بعادة المقهى',
+      'صندوق هدايا: ثلاثة أكياس مختلفة وشريط ورسالة، تُضاف إلى السلة بأسعار المتجر',
     ],
   },
-  views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew', 'quiz', 'wheel', 'journal', 'compare', 'cost'],
+  views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew', 'quiz', 'wheel', 'journal', 'compare', 'cost', 'gift'],
   pages: {
-    en: ['Home', 'Shop', 'Subscriptions', 'Story & visit', 'Checkout', 'Taste quiz', 'Flavour wheel', 'Tasting journal', 'Compare coffees', 'Cost per cup'],
-    ar: ['الرئيسية', 'المتجر', 'الاشتراكات', 'قصتنا وزيارتنا', 'إتمام الطلب', 'اختبار الذوق', 'عجلة النكهات', 'دفتر التذوّق', 'مقارنة القهوات', 'تكلفة الفنجان'],
+    en: ['Home', 'Shop', 'Subscriptions', 'Story & visit', 'Checkout', 'Taste quiz', 'Flavour wheel', 'Tasting journal', 'Compare coffees', 'Cost per cup', 'Gift box'],
+    ar: ['الرئيسية', 'المتجر', 'الاشتراكات', 'قصتنا وزيارتنا', 'إتمام الطلب', 'اختبار الذوق', 'عجلة النكهات', 'دفتر التذوّق', 'مقارنة القهوات', 'تكلفة الفنجان', 'صندوق الهدايا'],
   },
   palette: [
     { name: { en: 'Espresso', ar: 'إسبريسو' }, hex: '#2a1810' },
