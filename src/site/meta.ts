@@ -51,6 +51,7 @@ export const meta: DemoMeta = {
       'Day board for the team with one-press check-in',
       'A waiting list that books the next person when a place opens',
       'Reminders for the team to send, written in each guest\'s language',
+      'Guest cards for the team with history and notes',
     ],
     ar: [
       'متجر مع تصفية حسب المنشأ والتحميص وطريقة التحضير',
@@ -85,6 +86,7 @@ export const meta: DemoMeta = {
       'لوحة يومية للفريق مع تسجيل الوصول بضغطة',
       'قائمة انتظار تحجز للشخص التالي فور توفر مكان',
       'رسائل تذكير جاهزة للإرسال بلغة كل ضيف',
+      'بطاقات الضيوف للفريق مع السجل والملاحظات',
     ],
   },
   views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew', 'quiz', 'wheel', 'journal', 'compare', 'cost', 'gift', 'clock', 'grind', 'roast', 'comfort', 'offline', 'privacy', 'passport', 'recipe', 'year', 'sessions', 'manage', 'desk'],
