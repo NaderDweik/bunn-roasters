@@ -46,6 +46,8 @@ import { strings as clock } from '../features/bean-clock/strings';
 import GrindDial from '../features/grind-dial/GrindDial.astro';
 import { strings as grind } from '../features/grind-dial/strings';
 import RoastCurve from '../features/roast-curve/RoastCurve.astro';
+import CommandSearch from '../features/command-search/CommandSearch.astro';
+import { strings as cmd } from '../features/command-search/strings';
 import { strings as roast } from '../features/roast-curve/strings';
 
 interface Props { lang: 'en' | 'ar'; }
@@ -377,6 +379,7 @@ const stageColors = ['#c9cf9c', '#e8b64a', '#d9531e', '#6b3a22'];
           <a class="bn-link" href="#/clock">{clock[lang].link}<Icon name="arrow" size={18} /></a>
           <a class="bn-link" href="#/grind">{grind[lang].link}<Icon name="arrow" size={18} /></a>
           <a class="bn-link" href="#/roast">{roast[lang].link}<Icon name="arrow" size={18} /></a>
+          <button type="button" class="bn-textbtn" data-cmd-open>{cmd[lang].open} <kbd class="bn-cmd__shortcut" dir="ltr" data-cmd-shortcut></kbd></button>
         </div>
       </header>
 
@@ -1071,6 +1074,7 @@ const stageColors = ['#c9cf9c', '#e8b64a', '#d9531e', '#6b3a22'];
             <li><a href="#/clock">{clock[lang].footerLink}</a></li>
             <li><a href="#/grind">{grind[lang].footerLink}</a></li>
             <li><a href="#/roast">{roast[lang].footerLink}</a></li>
+            <li><button type="button" class="bn-textbtn" data-cmd-open>{cmd[lang].footer} <kbd class="bn-cmd__shortcut" dir="ltr" data-cmd-shortcut></kbd></button></li>
           </ul>
         </div>
         <div>
@@ -1098,6 +1102,8 @@ const stageColors = ['#c9cf9c', '#e8b64a', '#d9531e', '#6b3a22'];
       </div>
     </div>
   </footer>
+
+  <CommandSearch lang={lang} />
 
   <!-- ============ CART DRAWER ============ -->
   <div class="bn-drawer" data-bn-drawer hidden>
