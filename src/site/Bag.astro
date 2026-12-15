@@ -1,0 +1,72 @@
+---
+// Coffee visual for one product: a real photo when photos.json has `coffee-<id>`, else the kraft bag drawn in SVG.
+import { roastLevel, type Product } from './content';
+import Photo from '../Photo.astro';
+import { photosFor } from '../photo';
+interface Props {
+  p: Product;
+  origin: string;
+  name: string;
+  label?: string;
+  class?: string;
+  /** decorative copies (cards, hero) are hidden from screen readers */
+  decorative?: boolean;
+  /** above-the-fold hero bags load eagerly */
+  priority?: boolean;
+}
+const { p, origin, name, label, class: cls = '', decorative = true, priority = false } = Astro.props;
+const lvl = roastLevel[p.roast];
+const photo = photosFor('bunn-roasters')[`coffee-${p.id}`];
+---
+{photo ? (
+  <div
+    class:list={['bn-bag', 'bn-bag--photo', cls]}
+    role={decorative ? undefined : 'img'}
+    aria-label={decorative ? undefined : label}
+    aria-hidden={decorative ? 'true' : undefined}
+  >
+    <Photo p={photo} lang="en" ar={1} width={420} sizes="(max-width: 520px) 60vw, 320px" decorative priority={priority} />
+  </div>
+) : (
+<svg
+  class:list={['bn-bag', cls]}
+  viewBox="0 0 200 262"
+  role={decorative ? undefined : 'img'}
+  aria-label={decorative ? undefined : label}
+  aria-hidden={decorative ? 'true' : undefined}
+  focusable="false"
+>
+  <ellipse cx="100" cy="252" rx="78" ry="7" fill="#2a1810" opacity=".18" />
+  <!-- body -->
+  <path d="M28 54h144l8 184c.3 6-4 10-10 10H30c-6 0-10.3-4-10-10l8-184z" fill="#c9a274" />
+  <path d="M28 54h18l-6 194H30c-6 0-10.3-4-10-10z" fill="#b48c5d" />
+  <path d="M154 54h18l8 184c.3 6-4 10-10 10h-10z" fill="#b8915f" />
+  <path d="M46 54 40 248M154 54l6 194" stroke="#9d7849" stroke-width="1" opacity=".6" />
+  <path d="M60 236c30 4 62 3 92-2" stroke="#a9825a" stroke-width="1" fill="none" opacity=".55" />
+  <!-- crimped top -->
+  <path d="M26 24h148v32H26z" fill="#b48c5d" />
+  <path d="M26 24l6-6 6 6 6-6 6 6 6-6 6 6 6-6 6 6 6-6 6 6 6-6 6 6 6-6 6 6 6-6 6 6 6-6 6 6 6-6 6 6 6-6 6 6 6-6 6 6v4H26z" fill="#a37c4e" />
+  <path d="M26 34h148M26 40h148" stroke="#9d7849" stroke-width="1" opacity=".55" />
+  <!-- tin tie -->
+  <rect x="16" y="45" width="168" height="7" rx="3.5" fill="#6f6a62" />
+  <rect x="16" y="45" width="168" height="2.4" rx="1.2" fill="#a29c92" />
+  <!-- valve -->
+  <circle cx="100" cy="76" r="7" fill="#b48c5d" stroke="#9d7849" />
+  <circle cx="100" cy="76" r="2.5" fill="#8e6b40" />
+  <!-- label -->
+  <g class="bn-bag__label">
+    <rect x="42" y="96" width="116" height="124" rx="6" fill={p.label} />
+    <rect x="48" y="102" width="104" height="112" rx="3" fill="none" stroke={p.ink} stroke-width="1" stroke-dasharray="3 3" opacity=".7" />
+    <text x="100" y="125" text-anchor="middle" class="bn-bag__brand" fill={p.ink} lang="en">BUNN</text>
+    <text x="100" y="137" text-anchor="middle" class="bn-bag__tiny" fill={p.ink} opacity=".8" lang="en">ROASTERS · AMMAN</text>
+    <path d="M60 146h80" stroke={p.ink} stroke-width="1" opacity=".5" />
+    <text x="100" y="168" text-anchor="middle" class="bn-bag__origin" fill={p.ink}>{origin}</text>
+    <text x="100" y="186" text-anchor="middle" class="bn-bag__name" fill={p.ink} opacity=".9">{name}</text>
+    <g transform="translate(78 200)">
+      {[0, 1, 2].map((i) => (
+        <ellipse cx={i * 22} cy="0" rx="6" ry="4.2" transform={`rotate(-30 ${i * 22} 0)`} fill={i < lvl ? p.ink : 'none'} stroke={p.ink} stroke-width="1.2" />
+      ))}
+    </g>
+  </g>
+</svg>
+)}

@@ -1,0 +1,3509 @@
+---
+import {
+  content,
+  products,
+  origins,
+  roasts,
+  brews,
+  grinds,
+  weights,
+  freqs,
+  zoneIds,
+  pays,
+  zoneFee,
+  recipes,
+  unitPrice,
+  money,
+  roasterChoice,
+  PHONE,
+  CLIQ,
+  FREE_DELIVERY,
+  type Brew,
+} from './content';
+import Icon from './Icon.astro';
+import Logo from './Logo.astro';
+import Bag from './Bag.astro';
+import Photo from '../Photo.astro';
+import { photosFor } from '../photo';
+import MapArt from './MapArt.astro';
+import ProductCard from './ProductCard.astro';
+import BrewCalc from './BrewCalc.astro';
+
+interface Props { lang: 'en' | 'ar'; }
+const { lang } = Astro.props;
+const t = content[lang];
+const N = t.names;
+const H = t.home;
+const S = t.shop;
+const P = t.product;
+const B = t.subscribe;
+const ST = t.story;
+const CO = t.checkout;
+const isAr = lang === 'ar';
+const ph = photosFor('bunn-roasters');
+
+const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
+const navHref = (id: string) => (id === 'home' ? '#/' : `#/${id}`);
+const featured = products.slice(0, 4);
+const roastWeekdays = [...new Set(products.flatMap((p) => p.roastDays))].sort((a, b) => a - b);
+const byId = (id: string) => products.find((p) => p.id === id)!;
+const nums = ['01', '02', '03', '04', '05', '06'];
+const brewIcon: Record<Brew, 'cup' | 'drop' | 'filter' | 'flame'> = { espresso: 'cup', filter: 'drop', french: 'filter', turkish: 'flame' };
+
+// roast curve (minutes → °C) for the story chart
+const curve: [number, number][] = [
+  [0, 200], [0.4, 150], [1, 104], [1.6, 100], [2.5, 116], [3.5, 136], [4, 146], [5, 162], [6, 174], [7, 184], [8, 192], [9, 199], [10, 204], [11, 209], [12, 213],
+];
+const cx = (m: number) => 56 + m * 44;
+const cy = (temp: number) => 262 - (temp - 80) * 1.45;
+const curvePath = curve.map(([m, v], i) => `${i ? 'L' : 'M'}${cx(m).toFixed(1)} ${cy(v).toFixed(1)}`).join(' ');
+const stageBands: [number, number][] = [[0, 4], [4, 8], [8, 9], [9, 12]];
+const stageColors = ['#c9cf9c', '#e8b64a', '#d9531e', '#6b3a22'];
+---
+
+<div class="bn" data-bn data-lang={lang}>
+  <a class="bn-skip" href="#bn-main">{t.nav.skip}</a>
+
+  <!-- ============ HEADER ============ -->
+  <header class="bn-head" data-bn-head>
+    <p class="bn-strip"><Icon name="truck" size={15} /><span>{t.nav.strip}</span></p>
+    <div class="bn-head__in">
+      <a class="bn-logo" href="#/">
+        <Logo lang={lang} size={44} />
+      </a>
+      <nav class="bn-nav" aria-label={t.nav.primary}>
+        <ul>
+          {t.nav.items.map((i) => (
+            <li><a href={navHref(i.id)} data-bn-nav={i.id}>{i.label}</a></li>
+          ))}
+        </ul>
+      </nav>
+      <div class="bn-head__end">
+        <button type="button" class="bn-cartbtn" data-bn-cart-open aria-label={fill(t.nav.cartCount, { n: 0 })} aria-haspopup="dialog">
+          <Icon name="bag" size={20} />
+          <span class="bn-cartbtn__l">{t.nav.cart}</span>
+          <span class="bn-cartbtn__n" data-bn-badge>0</span>
+        </button>
+        <button class="bn-burger" type="button" aria-expanded="false" aria-controls="bn-menu" data-bn-burger>
+          <span class="bn-burger__lines" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="bn-sr" data-bn-burger-l>{t.nav.menu}</span>
+        </button>
+      </div>
+    </div>
+    <div class="bn-menu" id="bn-menu" data-bn-menu hidden>
+      <nav aria-label={t.nav.primary}>
+        <ol>
+          {t.nav.items.map((i, n) => (
+            <li>
+              <a href={navHref(i.id)} data-bn-nav={i.id}>
+                <span class="bn-menu__n" aria-hidden="true">No. {nums[n]}</span>
+                <span>{i.label}</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <p class="bn-menu__foot"><Icon name="phone" size={16} /><span dir="ltr">{PHONE}</span></p>
+    </div>
+  </header>
+
+  <main id="bn-main" class="bn-main" tabindex="-1">
+    <!-- ============ HOME ============ -->
+    <section class="bn-view bn-home" data-view="home" aria-labelledby="bn-h-home">
+      <div class="bn-hero">
+        <div class="bn-wrap bn-hero__in">
+          <div class="bn-hero__text">
+            <p class="bn-kicker" data-rv>{H.kicker}</p>
+            <h1 class="bn-hero__title" id="bn-h-home" tabindex="-1">
+              {H.hero.map((l, i) => (
+                <span class:list={['bn-hero__l', i === 1 && 'bn-hero__l--em']}><span data-hl>{l}</span></span>
+              ))}
+            </h1>
+            <p class="bn-hero__sub" data-rv>{H.sub}</p>
+            <div class="bn-hero__ctas" data-rv>
+              <a class="bn-btn bn-btn--orange bn-btn--lg" href="#/shop">{H.ctaPrimary}<Icon name="arrow" /></a>
+              <a class="bn-btn bn-btn--line bn-btn--lg" href="#/subscribe"><Icon name="repeat" />{H.ctaSecondary}</a>
+            </div>
+            <p class="bn-next" data-rv>
+              <span class="bn-next__dot" aria-hidden="true"></span>
+              <span class="bn-next__k">{H.nextRoast}</span>
+              <b data-bn-next-roast>—</b>
+              <span class="bn-next__s">{H.orderBy}</span>
+            </p>
+          </div>
+          <div class="bn-hero__art" role="img" aria-label={H.heroArt}>
+            {ph.hero ? (
+              <div class="bn-hero__photo" aria-hidden="true"><Photo p={ph.hero} lang={lang} ar={4 / 5} width={560} sizes="(max-width: 860px) 70vw, 340px" decorative priority /></div>
+            ) : (
+              <div class="bn-hero__sun" aria-hidden="true"></div>
+            )}
+            <div class="bn-hero__bag bn-hero__bag--a" data-hb><Bag p={byId('haraz')} origin={N.origins.yemen} name={t.coffees.haraz.short} /></div>
+            <div class="bn-hero__bag bn-hero__bag--c" data-hb><Bag p={byId('guji')} origin={N.origins.ethiopia} name={t.coffees.guji.short} /></div>
+            <div class="bn-hero__bag bn-hero__bag--b" data-hb><Bag p={byId('weibdeh')} origin={N.origins.blend} name={t.coffees.weibdeh.short} priority /></div>
+            <div class="bn-stamp" data-bn-stamp aria-hidden="true">
+              <svg viewBox="0 0 140 140">
+                <defs><path id="bn-stamp-ring" d="M70,70 m-52,0 a52,52 0 1,1 104,0 a52,52 0 1,1 -104,0" /></defs>
+                <circle cx="70" cy="70" r="66" fill="none" stroke="currentColor" stroke-width="2.5" />
+                <circle cx="70" cy="70" r="40" fill="none" stroke="currentColor" stroke-width="1.2" />
+                <text class="bn-stamp__ring"><textPath href="#bn-stamp-ring" lang="en">BUNN ROASTERS · SMALL BATCH · AMMAN ·</textPath></text>
+              </svg>
+              <span class="bn-stamp__in">
+                <small>{H.stampTop}</small>
+                <b data-bn-stamp-date>—</b>
+              </span>
+            </div>
+            <svg class="bn-hero__beans" viewBox="0 0 300 80" aria-hidden="true">
+              {[[20, 50, 20], [62, 62, -30], [104, 44, 60], [190, 60, 10], [236, 46, -50], [272, 64, 30]].map(([x, y, r]) => (
+                <g transform={`translate(${x} ${y}) rotate(${r})`}>
+                  <ellipse rx="11" ry="8" fill="#3d2619" />
+                  <path d="M-9 1c5-3 12 2 18-1" stroke="#1d0f09" stroke-width="1.6" fill="none" />
+                </g>
+              ))}
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="bn-ticker">
+        <p class="bn-sr">{H.tickerLabel}: {products.map((p) => `${t.coffees[p.id].short} (${N.origins[p.origin]})`).join(isAr ? '، ' : ', ')}</p>
+        <div class="bn-ticker__track" aria-hidden="true">
+          {[0, 1].map(() => (
+            <div class="bn-ticker__set">
+              {products.map((p) => (
+                <span class="bn-ticker__i">
+                  <i style={`background:${p.label}`}></i>{t.coffees[p.id].short}<em>{N.origins[p.origin]}</em>
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <section class="bn-wrap bn-how" aria-labelledby="bn-h-how">
+        <div class="bn-sechead" data-sr>
+          <p class="bn-kicker">{H.howKicker}</p>
+          <h2 class="bn-h2" id="bn-h-how">{H.howTitle}</h2>
+        </div>
+        <ol class="bn-how__list">
+          {H.how.map((s, i) => (
+            <li class="bn-how__item" data-sr>
+              <span class="bn-how__no" aria-hidden="true">No. {nums[i]}</span>
+              <span class="bn-how__ico" aria-hidden="true"><Icon name={(['bag', 'truck', 'card'] as const)[i]} size={26} /></span>
+              <h3>{s.t}</h3>
+              <p>{s.b}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section class="bn-wrap bn-feat" aria-labelledby="bn-h-feat">
+        <div class="bn-sechead bn-sechead--row" data-sr>
+          <div>
+            <p class="bn-kicker">{H.featuredKicker}</p>
+            <h2 class="bn-h2" id="bn-h-feat">{H.featuredTitle}</h2>
+          </div>
+          <a class="bn-link" href="#/shop">{H.featuredLink}<Icon name="arrow" size={18} /></a>
+        </div>
+        <div class="bn-grid bn-grid--4">
+          {featured.map((p) => <ProductCard p={p} lang={lang} />)}
+        </div>
+      </section>
+
+      <section class="bn-cal" aria-labelledby="bn-h-cal">
+        <div class="bn-wrap bn-cal__in">
+          <div class="bn-cal__head" data-sr>
+            <p class="bn-kicker">{H.calKicker}</p>
+            <h2 class="bn-h2" id="bn-h-cal">{H.calTitle}</h2>
+            <p class="bn-lede">{H.calBody}</p>
+            <div class="bn-cal__cut" data-bn-cut hidden>
+              <p class="bn-cal__cut-k"><i aria-hidden="true"></i>{H.calCutK}</p>
+              <p class="bn-cal__cut-v" data-bn-cut-text></p>
+              <span class="bn-cal__cut-bar" aria-hidden="true"><span data-bn-cut-bar></span></span>
+            </div>
+          </div>
+          <div class="bn-cal__board" data-sr>
+            <ol class="bn-cal__strip" data-bn-cal aria-label={H.calLabel}></ol>
+            <ul class="bn-cal__legend" aria-hidden="true">
+              <li><i class="is-roast"></i>{H.calRoastDay}</li>
+              <li><i></i>{H.calRest}</li>
+              <li><i class="is-fri"></i>{H.calFriday}</li>
+            </ul>
+            {roastWeekdays.map((dow, i) => {
+              const line = products.filter((p) => p.roastDays.includes(dow));
+              return (
+                <div class="bn-cal__panel" id={`bn-cal-p${dow}`} data-bn-cal-panel={dow} hidden={i > 0}>
+                  <div class="bn-cal__ph">
+                    <div>
+                      <h3 class="bn-cal__day" data-bn-cal-date>{N.days[dow]}</h3>
+                      <p class="bn-cal__meta">{fill(H.calCount, { n: line.length })} · {H.calOut}</p>
+                    </div>
+                    <p class="bn-cal__flag" data-bn-cal-flag hidden></p>
+                  </div>
+                  <ul class="bn-cal__beans">
+                    {line.map((p) => (
+                      <li>
+                        <a class="bn-cal__bean" href={`#/product?id=${p.id}`} style={`--lab:${p.label}`}>
+                          <span class="bn-cal__thumb" aria-hidden="true">
+                            {ph[`coffee-${p.id}`] ? <Photo p={ph[`coffee-${p.id}`]} lang={lang} ar={1} width={120} sizes="60px" decorative /> : <i></i>}
+                          </span>
+                          <span class="bn-cal__bt">
+                            <b>{t.coffees[p.id].short}</b>
+                            <span>{N.origins[p.origin]} · {N.roasts[p.roast]}</span>
+                          </span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <section class="bn-wrap" aria-labelledby="bn-h-sub">
+        <div class:list={['bn-subband', ph.band && 'bn-subband--photo']} data-sr>
+          {ph.band && (
+            <div class="bn-subband__bg" aria-hidden="true"><Photo p={ph.band} lang={lang} ar={16 / 9} width={1400} sizes="100vw" decorative /></div>
+          )}
+          <div class="bn-subband__text">
+            <p class="bn-kicker bn-kicker--light">{H.subKicker}</p>
+            <h2 class="bn-h2" id="bn-h-sub">{H.subTitle}</h2>
+            <p>{H.subBody}</p>
+            <div class="bn-subband__cta">
+              <a class="bn-btn bn-btn--orange bn-btn--lg" href="#/subscribe">{H.subCta}<Icon name="arrow" /></a>
+              <span>{H.subNote}</span>
+            </div>
+          </div>
+          <div class="bn-subband__art" aria-hidden="true">
+            <svg class="bn-subband__ring" viewBox="0 0 200 200">
+              <circle cx="100" cy="100" r="88" fill="none" stroke="#e7d6b8" stroke-width="1.5" stroke-dasharray="4 8" />
+              <path d="M100 12a88 88 0 0 1 84 62" fill="none" stroke="#d9531e" stroke-width="4" stroke-linecap="round" />
+              <path d="m178 62 6 12 10-9" fill="none" stroke="#d9531e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <div class="bn-subband__bag"><Bag p={byId('huila')} origin={N.origins.colombia} name={t.coffees.huila.short} /></div>
+            <span class="bn-subband__off">-10%</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="bn-wrap bn-brew" aria-labelledby="bn-h-brew" data-bn-sec="brew">
+        <div class="bn-sechead" data-sr>
+          <p class="bn-kicker">{H.brewKicker}</p>
+          <h2 class="bn-h2" id="bn-h-brew">{H.brewTitle}</h2>
+        </div>
+        <div class="bn-brew__box" data-sr>
+          <div class="bn-tabs" role="tablist" aria-label={H.brewLabel}>
+            {brews.map((b, i) => (
+              <button type="button" role="tab" class="bn-tab" id={`bn-tab-${b}`} aria-controls={`bn-tp-${b}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-bn-tab={b}>
+                <Icon name={brewIcon[b]} size={18} />{N.brews[b]}
+              </button>
+            ))}
+          </div>
+          {brews.map((b, i) => (
+            <div class="bn-tp" role="tabpanel" id={`bn-tp-${b}`} aria-labelledby={`bn-tab-${b}`} hidden={i !== 0} tabindex="0">
+              <dl class="bn-recipe">
+                <div><dt>{H.brewDose}</dt><dd dir="ltr">{recipes[b].dose}</dd></div>
+                <div><dt>{H.brewWater}</dt><dd dir="ltr">{recipes[b].water}</dd></div>
+                <div><dt>{H.brewTemp}</dt><dd dir="ltr">{recipes[b].temp}</dd></div>
+                <div><dt>{H.brewTime}</dt><dd dir="ltr">{recipes[b].time}</dd></div>
+              </dl>
+              <ol class="bn-steps">
+                {P.recipeSteps[b].map((s) => <li>{s}</li>)}
+              </ol>
+              <a class="bn-link" href={`#/shop?brew=${b}`}>{fill(S.count, { n: products.filter((p) => p.brews.includes(b)).length })} · {N.brews[b]}<Icon name="arrow" size={18} /></a>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section class="bn-wrap bn-quotes" aria-labelledby="bn-h-quotes">
+        <p class="bn-kicker" id="bn-h-quotes" data-sr>{H.quotesKicker}</p>
+        <div class="bn-quotes__grid">
+          {H.quotes.map((q, i) => (
+            <figure class:list={['bn-quote', `bn-quote--${i}`]} data-sr>
+              <blockquote><p>{q.q}</p></blockquote>
+              <figcaption><b>{q.n}</b> · {q.a}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+
+      <section class="bn-wrap" aria-labelledby="bn-h-visit-mini">
+        <div class="bn-visitmini" data-sr>
+          <div class="bn-visitmini__map"><MapArt label={ST.mapLabel} circle={ST.mapCircle} pin={ST.mapPin} park={ST.mapPark} stairs={ST.mapStairs} /></div>
+          <div class="bn-visitmini__text">
+            <p class="bn-kicker">{H.visitKicker}</p>
+            <h2 class="bn-h2" id="bn-h-visit-mini">{H.visitTitle}</h2>
+            <p class="bn-lede">{H.visitBody}</p>
+            <p class="bn-visitmini__addr"><Icon name="pin" size={18} />{ST.address.join(isAr ? '، ' : ', ')}</p>
+            <a class="bn-btn bn-btn--dark" href="#/story?s=visit">{H.visitLink}<Icon name="arrow" /></a>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ============ SHOP ============ -->
+    <section class="bn-view" data-view="shop" aria-labelledby="bn-h-shop" hidden>
+      <header class="bn-wrap bn-phead">
+        <p class="bn-kicker" data-rv>{S.kicker}</p>
+        <h1 class="bn-ptitle" id="bn-h-shop" tabindex="-1" data-rv>{S.title}</h1>
+        <p class="bn-lede" data-rv>{S.intro}</p>
+      </header>
+
+      <div class="bn-wrap bn-shop">
+        <aside class="bn-filters" aria-labelledby="bn-h-filters">
+          <div class="bn-filters__head">
+            <h2 id="bn-h-filters"><Icon name="filter" size={18} />{S.filters}</h2>
+            <button type="button" class="bn-textbtn" data-bn-clear hidden>{S.clear}</button>
+          </div>
+          <button type="button" class="bn-btn bn-btn--line bn-filters__toggle" aria-expanded="false" aria-controls="bn-filter-body" data-bn-ftoggle>
+            <Icon name="filter" size={18} /><span data-bn-ftoggle-l>{S.showFilters}</span><span class="bn-filters__n" data-bn-fcount hidden>0</span>
+          </button>
+          <div class="bn-filters__body" id="bn-filter-body" data-bn-fbody>
+            <fieldset class="bn-fset">
+              <legend>{S.origin}</legend>
+              <div class="bn-chips">
+                {origins.map((o) => (
+                  <label class="bn-chip">
+                    <input type="checkbox" name="origin" value={o} data-bn-f="origin" />
+                    <span>{N.origins[o]}<em data-bn-fc={`origin:${o}`}></em></span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset class="bn-fset">
+              <legend>{S.roast}</legend>
+              <div class="bn-chips">
+                {roasts.map((r, i) => (
+                  <label class="bn-chip">
+                    <input type="checkbox" name="roast" value={r} data-bn-f="roast" />
+                    <span>
+                      <span class="bn-beans bn-beans--sm" aria-hidden="true">{[0, 1, 2].map((k) => <i class:list={[k <= i && 'on']}></i>)}</span>
+                      {N.roasts[r]}<em data-bn-fc={`roast:${r}`}></em>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset class="bn-fset">
+              <legend>{S.brew}</legend>
+              <div class="bn-chips">
+                {brews.map((b) => (
+                  <label class="bn-chip">
+                    <input type="checkbox" name="brew" value={b} data-bn-f="brew" />
+                    <span><Icon name={brewIcon[b]} size={15} />{N.brews[b]}<em data-bn-fc={`brew:${b}`}></em></span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <div class="bn-filters__help">
+              <p>{S.help}</p>
+              <button type="button" class="bn-btn bn-btn--line bn-btn--sm" data-bn-wa="shop"><Icon name="chat" size={16} />{S.helpBtn}</button>
+            </div>
+          </div>
+        </aside>
+
+        <div class="bn-shop__main">
+          <div class="bn-toolbar">
+            <p class="bn-toolbar__count" data-bn-count aria-live="polite">{fill(S.countAll, { n: products.length })}</p>
+            <label class="bn-select">
+              <span>{S.sort}</span>
+              <select data-bn-sort>
+                {Object.entries(S.sorts).map(([k, v]) => <option value={k}>{v}</option>)}
+              </select>
+            </label>
+          </div>
+          <div class="bn-grid bn-grid--shop" data-bn-shopgrid>
+            {products.map((p) => <ProductCard p={p} lang={lang} level="h2" />)}
+          </div>
+          <div class="bn-empty" data-bn-shopempty hidden>
+            <Icon name="bean" size={34} />
+            <p>{S.none}</p>
+            <button type="button" class="bn-btn bn-btn--dark" data-bn-clear>{S.clear}</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PRODUCT ============ -->
+    <section class="bn-view bn-pdv" data-view="product" aria-labelledby="bn-h-pd" hidden>
+      <div class="bn-wrap">
+        <nav class="bn-crumbs" aria-label={P.crumbs}>
+          <ol>
+            <li><a href="#/shop" class="bn-crumbs__back"><Icon name="back" size={16} />{t.nav.items[1].label}</a></li>
+            <li><a href="#/shop" data-bn-pd-originlink data-bn-pd-origin>—</a></li>
+            <li><span aria-current="page" data-bn-pd-crumb>—</span></li>
+          </ol>
+        </nav>
+
+        <div class="bn-pd" data-bn-pd>
+          <div class="bn-pd__visual">
+            <div class="bn-pd__art" data-bn-pd-art>
+              <span class="bn-pd__badge" data-bn-pd-badge hidden></span>
+              {products.map((p) => (
+                <div class:list={['bn-pd__bag', ph[`coffee-${p.id}`] && 'bn-pd__bag--photo']} data-bn-pd-bag={p.id} hidden>
+                  <Bag p={p} origin={N.origins[p.origin]} name={t.coffees[p.id].short} />
+                </div>
+              ))}
+            </div>
+            <section class="bn-fresh" aria-labelledby="bn-h-fresh">
+              <div class="bn-fresh__head">
+                <h2 id="bn-h-fresh"><Icon name="calendar" size={18} />{P.freshTitle}</h2>
+                <p class="bn-fresh__date" data-bn-fresh-date>—</p>
+              </div>
+              <div class="bn-fresh__bar" aria-hidden="true">
+                <span class="bn-fresh__seg is-rest"></span>
+                <span class="bn-fresh__seg is-peak"></span>
+                <span class="bn-fresh__seg is-fade"></span>
+                <span class="bn-fresh__mark" data-bn-fresh-mark></span>
+              </div>
+              <div class="bn-fresh__scale" aria-hidden="true">
+                {P.freshScale.map((s) => <span>{s}</span>)}
+              </div>
+              <p class="bn-fresh__msg" data-bn-fresh-msg>—</p>
+              <p class="bn-fresh__next"><Icon name="flame" size={16} /><span data-bn-fresh-next>—</span></p>
+            </section>
+          </div>
+
+          <div class="bn-pd__info">
+            <p class="bn-kicker" data-bn-pd-kicker>—</p>
+            <h1 class="bn-pd__title" id="bn-h-pd" tabindex="-1" data-bn-pd-name>—</h1>
+            <p class="bn-pd__region" data-bn-pd-region>—</p>
+            <p class="bn-pd__desc" data-bn-pd-desc>—</p>
+            <div class="bn-pd__notes">
+              <h2 class="bn-sr">{P.notesLabel}</h2>
+              <ul data-bn-pd-notes></ul>
+            </div>
+            <dl class="bn-spec">
+              <div><dt>{P.process}</dt><dd data-bn-pd-process>—</dd></div>
+              <div><dt>{P.altitude}</dt><dd><span dir="ltr" data-bn-pd-alt>—</span> {isAr ? 'م' : 'm'}</dd></div>
+              <div><dt>{P.roast}</dt><dd data-bn-pd-roast>—</dd></div>
+              <div><dt>{P.producer}</dt><dd data-bn-pd-producer>—</dd></div>
+            </dl>
+            <div class="bn-taste">
+              <h2 class="bn-mini-h">{P.profile}</h2>
+              {(['acidity', 'body', 'sweetness'] as const).map((k) => (
+                <div class="bn-taste__row">
+                  <span>{P[k]}</span>
+                  <span class="bn-taste__bar" role="img" data-bn-taste={k}>{[0, 1, 2, 3, 4].map(() => <i></i>)}</span>
+                </div>
+              ))}
+            </div>
+
+            <form class="bn-buy" data-bn-buy novalidate>
+              <fieldset class="bn-buy__set">
+                <legend>{P.weight}</legend>
+                <div class="bn-wopts">
+                  {weights.map((w, i) => (
+                    <label class="bn-wopt">
+                      <input type="radio" name="w" value={w} checked={i === 0} />
+                      <span>
+                        <b>{N.weights[w]}</b>
+                        <small data-bn-wprice={w}>—</small>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset class="bn-buy__set">
+                <legend>{P.grind}</legend>
+                <div class="bn-chips bn-chips--grind">
+                  {grinds.map((g, i) => (
+                    <label class="bn-chip bn-chip--radio">
+                      <input type="radio" name="g" value={g} checked={i === 0} />
+                      <span>{N.grinds[g]}</span>
+                    </label>
+                  ))}
+                </div>
+                <p class="bn-hint">{P.grindHint}</p>
+                <label class="bn-check" data-bn-cardamom hidden>
+                  <input type="checkbox" name="c" />
+                  <span>{P.cardamom} <em data-bn-cardamom-fee></em></span>
+                </label>
+              </fieldset>
+              <fieldset class="bn-buy__set">
+                <legend>{P.purchase}</legend>
+                <div class="bn-modes">
+                  <label class="bn-mode">
+                    <input type="radio" name="mode" value="once" checked />
+                    <span><b>{P.oneTime}</b><small data-bn-mode-once>—</small></span>
+                  </label>
+                  <label class="bn-mode">
+                    <input type="radio" name="mode" value="sub" />
+                    <span><b><Icon name="repeat" size={16} />{P.subscribe}</b><small data-bn-mode-sub>—</small></span>
+                  </label>
+                </div>
+                <div class="bn-freq" data-bn-freq hidden>
+                  <span class="bn-freq__l">{P.every}</span>
+                  {freqs.map((f, i) => (
+                    <label class="bn-chip bn-chip--radio">
+                      <input type="radio" name="f" value={f} checked={i === 0} />
+                      <span>{N.freq[f]}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <div class="bn-buy__foot">
+                <div class="bn-qty" role="group" aria-label={P.qty}>
+                  <button type="button" data-bn-q="-1" aria-label={t.common.decrease}><Icon name="minus" size={16} /></button>
+                  <output data-bn-qv aria-live="polite">1</output>
+                  <button type="button" data-bn-q="1" aria-label={t.common.increase}><Icon name="plus" size={16} /></button>
+                </div>
+                <p class="bn-buy__total">
+                  <small>{P.total}</small>
+                  <b data-bn-total>—</b>
+                  <span class="bn-buy__save" data-bn-save hidden></span>
+                </p>
+              </div>
+              <button type="submit" class="bn-btn bn-btn--orange bn-btn--lg bn-btn--block"><Icon name="bag" />{P.add}</button>
+            </form>
+
+            <section class="bn-recipecard" aria-labelledby="bn-h-recipe">
+              <h2 class="bn-mini-h" id="bn-h-recipe" data-bn-recipe-h>—</h2>
+              <dl class="bn-recipe bn-recipe--sm">
+                <div><dt>{H.brewDose}</dt><dd dir="ltr" data-bn-r="dose">—</dd></div>
+                <div><dt>{H.brewWater}</dt><dd dir="ltr" data-bn-r="water">—</dd></div>
+                <div><dt>{H.brewTemp}</dt><dd dir="ltr" data-bn-r="temp">—</dd></div>
+                <div><dt>{H.brewTime}</dt><dd dir="ltr" data-bn-r="time">—</dd></div>
+              </dl>
+              <ol class="bn-steps" data-bn-recipe-steps></ol>
+            </section>
+          </div>
+        </div>
+
+        <section class="bn-related" aria-labelledby="bn-h-related">
+          <h2 class="bn-h2 bn-h2--sm" id="bn-h-related">{P.related}</h2>
+          <div class="bn-grid bn-grid--3" data-bn-related>
+            {products.map((p) => <ProductCard p={p} lang={lang} />)}
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ============ SUBSCRIBE ============ -->
+    <section class="bn-view" data-view="subscribe" aria-labelledby="bn-h-subscribe" hidden>
+      <header class="bn-wrap bn-phead bn-phead--split">
+        <div>
+          <p class="bn-kicker" data-rv>{B.kicker}</p>
+          <h1 class="bn-ptitle" id="bn-h-subscribe" tabindex="-1" data-rv>{B.title}</h1>
+          <p class="bn-lede" data-rv>{B.intro}</p>
+        </div>
+        <ol class="bn-substeps" data-rv>
+          {B.steps.map((s, i) => (
+            <li><span aria-hidden="true">{nums[i]}</span><div><h2>{s.t}</h2><p>{s.b}</p></div></li>
+          ))}
+        </ol>
+      </header>
+
+      <div class="bn-wrap">
+        <form class="bn-builder" data-bn-builder novalidate aria-labelledby="bn-h-builder">
+          <div class="bn-builder__main">
+            <h2 class="bn-h2 bn-h2--sm" id="bn-h-builder">{B.builderTitle}</h2>
+            <fieldset class="bn-buy__set">
+              <legend>{B.pickCoffee}</legend>
+              <div class="bn-sublist">
+                <label class="bn-subopt bn-subopt--rc">
+                  <input type="radio" name="sp" value="roaster" checked />
+                  <span class="bn-subopt__sw" style={`--lab:${roasterChoice.label}`} aria-hidden="true"><Icon name="repeat" size={16} /></span>
+                  <span class="bn-subopt__t"><b>{B.roasterChoice}</b><small>{B.roasterChoiceNote}</small></span>
+                  <span class="bn-subopt__p">{money(unitPrice(roasterChoice, '250'), lang)}</span>
+                </label>
+                {products.map((p) => (
+                  <label class="bn-subopt">
+                    <input type="radio" name="sp" value={p.id} />
+                    <span class="bn-subopt__sw" style={`--lab:${p.label}`} aria-hidden="true"></span>
+                    <span class="bn-subopt__t"><b>{t.coffees[p.id].name}</b><small>{N.origins[p.origin]} · {t.coffees[p.id].notes.join(isAr ? '، ' : ', ')}</small></span>
+                    <span class="bn-subopt__p">{money(unitPrice(p, '250'), lang)}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <div class="bn-builder__row">
+              <fieldset class="bn-buy__set">
+                <legend>{B.weight}</legend>
+                <div class="bn-chips">
+                  {weights.map((w, i) => (
+                    <label class="bn-chip bn-chip--radio"><input type="radio" name="sw" value={w} checked={i === 0} /><span>{N.weights[w]}</span></label>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset class="bn-buy__set">
+                <legend>{B.freq}</legend>
+                <div class="bn-chips">
+                  {freqs.map((f, i) => (
+                    <label class="bn-chip bn-chip--radio"><input type="radio" name="sf" value={f} checked={i === 0} /><span>{N.freq[f]}</span></label>
+                  ))}
+                </div>
+              </fieldset>
+            </div>
+            <fieldset class="bn-buy__set">
+              <legend>{B.grind}</legend>
+              <div class="bn-chips">
+                {grinds.map((g, i) => (
+                  <label class="bn-chip bn-chip--radio"><input type="radio" name="sg" value={g} checked={i === 0} /><span>{N.grinds[g]}</span></label>
+                ))}
+              </div>
+            </fieldset>
+          </div>
+          <aside class="bn-plan" aria-labelledby="bn-h-plan">
+            <div class="bn-plan__ticket">
+              <h3 class="bn-plan__k" id="bn-h-plan">{B.summary}</h3>
+              <p class="bn-plan__name" data-bn-plan-name>—</p>
+              <ul class="bn-plan__lines">
+                <li><Icon name="bean" size={16} /><span data-bn-plan-w>—</span></li>
+                <li><Icon name="filter" size={16} /><span data-bn-plan-g>—</span></li>
+                <li><Icon name="repeat" size={16} /><span data-bn-plan-f>—</span></li>
+                <li><Icon name="calendar" size={16} /><span data-bn-plan-first>—</span></li>
+              </ul>
+              <div class="bn-plan__price">
+                <s data-bn-plan-reg>—</s>
+                <b data-bn-plan-price aria-live="polite">—</b>
+                <small>{B.perDelivery}</small>
+              </div>
+              <p class="bn-plan__month" data-bn-plan-month>—</p>
+              <button type="submit" class="bn-btn bn-btn--orange bn-btn--lg bn-btn--block"><Icon name="repeat" />{B.add}</button>
+            </div>
+          </aside>
+        </form>
+
+        <section class="bn-perks" aria-labelledby="bn-h-perks">
+          <h2 class="bn-h2 bn-h2--sm" id="bn-h-perks" data-sr>{B.perksTitle}</h2>
+          <ul class="bn-perks__grid">
+            {B.perks.map((p) => <li data-sr><Icon name="check" size={18} /><span>{p}</span></li>)}
+          </ul>
+        </section>
+
+        <section class="bn-faq" aria-labelledby="bn-h-subfaq">
+          <h2 class="bn-h2 bn-h2--sm" id="bn-h-subfaq" data-sr>{B.faqTitle}</h2>
+          <div class="bn-faq__list" data-sr>
+            {B.faq.map((f) => (
+              <details>
+                <summary><span>{f.q}</span><Icon name="plus" size={18} /></summary>
+                <p>{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ============ STORY & VISIT ============ -->
+    <section class="bn-view" data-view="story" aria-labelledby="bn-h-story" hidden>
+      <header class="bn-wrap bn-phead">
+        <p class="bn-kicker" data-rv>{ST.kicker}</p>
+        <h1 class="bn-ptitle" id="bn-h-story" tabindex="-1" data-rv>{ST.title}</h1>
+      </header>
+
+      <div class="bn-wrap bn-story">
+        <div class="bn-story__text" data-rv>
+          <p class="bn-story__lede">{ST.lede}</p>
+          {ST.body.map((b) => <p>{b}</p>)}
+          <p class="bn-sig"><b>{ST.sigName}</b><span>{ST.sigRole}</span></p>
+        </div>
+        <aside class="bn-timeline" aria-labelledby="bn-h-tl" data-rv>
+          <h2 class="bn-mini-h" id="bn-h-tl">{ST.timelineTitle}</h2>
+          <ol>
+            {ST.timeline.map((x) => (
+              <li><span class="bn-timeline__y">{x.y}</span><p>{x.t}</p></li>
+            ))}
+          </ol>
+        </aside>
+      </div>
+
+      <section class="bn-roast" aria-labelledby="bn-h-roast">
+        <div class="bn-wrap bn-roast__in">
+          <div class="bn-roast__head" data-sr>
+            <p class="bn-kicker bn-kicker--light">{ST.roastKicker}</p>
+            <h2 class="bn-h2" id="bn-h-roast">{ST.roastTitle}</h2>
+            <p>{ST.roastBody}</p>
+          </div>
+          <div class="bn-roast__grid" data-sr>
+            <figure class="bn-chart">
+              <svg viewBox="0 0 620 300" role="img" aria-label={ST.chartLabel} {...{ dir: "ltr" }}>
+                {stageBands.map(([a, b], i) => (
+                  <rect class="bn-chart__band" data-bn-band={i} x={cx(a)} y="30" width={cx(b) - cx(a)} height="232" fill={stageColors[i]} />
+                ))}
+                <g class="bn-chart__grid">
+                  {[100, 150, 200].map((v) => (
+                    <Fragment>
+                      <path d={`M56 ${cy(v)}H584`} />
+                      <text x="48" y={cy(v) + 4} text-anchor="end">{v}°</text>
+                    </Fragment>
+                  ))}
+                  {[0, 2, 4, 6, 8, 10, 12].map((m) => (
+                    <text x={cx(m)} y="282" text-anchor="middle">{m}</text>
+                  ))}
+                </g>
+                <path class="bn-chart__line" d={curvePath} fill="none" />
+                <circle cx={cx(8.4)} cy={cy(195)} r="6" class="bn-chart__crack" />
+                <text x={cx(8.4)} y={cy(195) - 14} text-anchor="middle" class="bn-chart__lbl">POP</text>
+              </svg>
+              <figcaption><span>{ST.chartTemp} (°C)</span><span>{ST.chartTime}</span></figcaption>
+            </figure>
+            <div class="bn-stages">
+              <div class="bn-stages__btns" role="group" aria-label={ST.roastKicker}>
+                {ST.stages.map((s, i) => (
+                  <button type="button" class="bn-stage" data-bn-stage={i} aria-pressed={i === 0 ? 'true' : 'false'} style={`--sc:${stageColors[i]}`}>
+                    <span class="bn-stage__m" dir="ltr">{s.m}</span>
+                    <span class="bn-stage__t">{s.t}</span>
+                  </button>
+                ))}
+              </div>
+              <p class="bn-stages__desc" data-bn-stage-desc aria-live="polite">{ST.stages[0].b}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="bn-wrap bn-visit" aria-labelledby="bn-h-visit" data-bn-sec="visit">
+        <div class="bn-visit__map" data-sr>
+          <MapArt label={ST.mapLabel} circle={ST.mapCircle} pin={ST.mapPin} park={ST.mapPark} stairs={ST.mapStairs} />
+        </div>
+        <div class="bn-visit__info" data-sr>
+          <p class="bn-kicker">{ST.visitKicker}</p>
+          <h2 class="bn-h2" id="bn-h-visit">{ST.visitTitle}</h2>
+          <p class="bn-lede">{ST.visitBody}</p>
+          <p class="bn-open" data-bn-open><span class="bn-open__dot" aria-hidden="true"></span><b data-bn-open-l>—</b><span data-bn-open-s></span></p>
+          <address class="bn-visit__addr">
+            <span><Icon name="pin" size={18} />{ST.address[0]}<br />{ST.address[1]}</span>
+            <span><Icon name="phone" size={18} /><span><small>{ST.phoneLabel}</small><span dir="ltr">{PHONE}</span></span></span>
+          </address>
+          <h3 class="bn-mini-h">{ST.hoursTitle}</h3>
+          <dl class="bn-hours">
+            {ST.hours.map((h) => <div><dt>{h.d}</dt><dd dir="ltr">{h.t}</dd></div>)}
+          </dl>
+          <p class="bn-hint"><Icon name="flame" size={15} />{ST.roastMornings}</p>
+          <div class="bn-visit__btns">
+            <button type="button" class="bn-btn bn-btn--dark" data-bn-directions><Icon name="pin" size={18} />{ST.directions}</button>
+            <button type="button" class="bn-btn bn-btn--line" data-bn-wa="visit"><Icon name="chat" size={18} />{ST.whatsapp}</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="bn-wrap bn-two" aria-label={`${ST.wholesaleTitle} · ${ST.faqTitle}`}>
+        <div class="bn-wholesale" data-bn-sec="wholesale" data-sr>
+          <h2 class="bn-h2 bn-h2--sm">{ST.wholesaleTitle}</h2>
+          <p>{ST.wholesaleBody}</p>
+          <form class="bn-wform" data-bn-wholesale novalidate>
+            <label class="bn-field">
+              <span>{ST.wholesaleName}</span>
+              <input type="text" name="biz" autocomplete="organization" aria-describedby="bn-ws-err" />
+            </label>
+            <label class="bn-field">
+              <span>{ST.wholesaleKg}</span>
+              <select name="kg">
+                {['5–10', '10–25', '25–50', '50+'].map((k) => <option value={k}>{k}</option>)}
+              </select>
+            </label>
+            <p class="bn-err" id="bn-ws-err" data-bn-ws-err hidden>{ST.wholesaleErr}</p>
+            <button type="submit" class="bn-btn bn-btn--orange">{ST.wholesaleBtn}<Icon name="arrow" /></button>
+          </form>
+        </div>
+        <div class="bn-faq bn-faq--story" data-bn-sec="faq" data-sr>
+          <h2 class="bn-h2 bn-h2--sm">{ST.faqTitle}</h2>
+          <div class="bn-faq__list">
+            {ST.faq.map((f) => (
+              <details>
+                <summary><span>{f.q}</span><Icon name="plus" size={18} /></summary>
+                <p>{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ============ CHECKOUT ============ -->
+    <section class="bn-view" data-view="checkout" aria-labelledby="bn-h-co" hidden>
+      <header class="bn-wrap bn-phead bn-phead--tight">
+        <p class="bn-kicker" data-rv>{CO.kicker}</p>
+        <h1 class="bn-ptitle" id="bn-h-co" tabindex="-1" data-rv>{CO.title}</h1>
+      </header>
+
+      <div class="bn-wrap">
+        <div class="bn-coempty" data-bn-co-empty hidden>
+          <Icon name="bag" size={40} />
+          <h2 class="bn-h2 bn-h2--sm">{CO.emptyTitle}</h2>
+          <p>{CO.emptyBody}</p>
+          <a class="bn-btn bn-btn--orange" href="#/shop">{CO.emptyCta}<Icon name="arrow" /></a>
+        </div>
+
+        <div class="bn-codone" data-bn-co-done hidden>
+          <span class="bn-codone__ico" aria-hidden="true"><Icon name="check" size={34} /></span>
+          <h2 class="bn-h2 bn-h2--sm" data-bn-done-t tabindex="-1">—</h2>
+          <p>{CO.doneBody}</p>
+          <a class="bn-btn bn-btn--dark" href="#/shop">{CO.doneCta}<Icon name="arrow" /></a>
+        </div>
+
+        <form class="bn-co" data-bn-co novalidate>
+          <div class="bn-co__main">
+            <p class="bn-errsum" data-bn-errsum role="alert" tabindex="-1" hidden></p>
+
+            <fieldset class="bn-cobox">
+              <legend><span class="bn-cobox__n">1</span>{CO.contact}</legend>
+              <div class="bn-fields">
+                <label class="bn-field">
+                  <span>{CO.name}</span>
+                  <input type="text" name="name" autocomplete="name" required aria-describedby="bn-e-name" />
+                  <small class="bn-err" id="bn-e-name" data-bn-e="name" hidden></small>
+                </label>
+                <label class="bn-field">
+                  <span>{CO.phone}</span>
+                  <input type="tel" name="phone" autocomplete="tel" inputmode="tel" dir="ltr" placeholder="07X XXX XXXX" required aria-describedby="bn-h-phone bn-e-phone" />
+                  <small class="bn-hint" id="bn-h-phone">{CO.phoneHint}</small>
+                  <small class="bn-err" id="bn-e-phone" data-bn-e="phone" hidden></small>
+                </label>
+                <label class="bn-field bn-field--full">
+                  <span>{CO.email}</span>
+                  <input type="email" name="email" autocomplete="email" dir="ltr" />
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset class="bn-cobox">
+              <legend><span class="bn-cobox__n">2</span>{CO.method}</legend>
+              <div class="bn-rcards">
+                <label class="bn-rcard">
+                  <input type="radio" name="method" value="delivery" checked />
+                  <span><Icon name="truck" size={22} /><b>{CO.delivery}</b><small>{CO.deliveryNote}</small></span>
+                </label>
+                <label class="bn-rcard">
+                  <input type="radio" name="method" value="pickup" />
+                  <span><Icon name="store" size={22} /><b>{CO.pickup}</b><small>{CO.pickupNote}</small></span>
+                </label>
+              </div>
+              <div class="bn-fields" data-bn-deliv>
+                <label class="bn-field bn-field--full">
+                  <span>{CO.zone}</span>
+                  <select name="zone" required aria-describedby="bn-zone-note bn-e-zone">
+                    <option value="">{CO.zonePlaceholder}</option>
+                    {zoneIds.map((z) => <option value={z}>{t.zones[z].n} — {money(zoneFee[z], lang)}</option>)}
+                  </select>
+                  <small class="bn-hint" id="bn-zone-note" data-bn-zone-note aria-live="polite"></small>
+                  <small class="bn-err" id="bn-e-zone" data-bn-e="zone" hidden></small>
+                </label>
+                <label class="bn-field">
+                  <span>{CO.area}</span>
+                  <input type="text" name="area" autocomplete="address-line1" aria-describedby="bn-e-area" />
+                  <small class="bn-err" id="bn-e-area" data-bn-e="area" hidden></small>
+                </label>
+                <label class="bn-field">
+                  <span>{CO.building}</span>
+                  <input type="text" name="building" autocomplete="address-line2" aria-describedby="bn-e-building" />
+                  <small class="bn-err" id="bn-e-building" data-bn-e="building" hidden></small>
+                </label>
+                <label class="bn-field bn-field--full">
+                  <span>{CO.notes}</span>
+                  <input type="text" name="notes" placeholder={CO.notesPh} />
+                </label>
+                <fieldset class="bn-field bn-field--full bn-slots">
+                  <legend>{CO.slot}</legend>
+                  <div class="bn-chips">
+                    {CO.slots.map((s, i) => (
+                      <label class="bn-chip bn-chip--radio"><input type="radio" name="slot" value={i} checked={i === 0} /><span>{s}</span></label>
+                    ))}
+                  </div>
+                </fieldset>
+              </div>
+              <p class="bn-pickupinfo" data-bn-pick hidden><Icon name="pin" size={18} />{CO.pickupWhere}</p>
+            </fieldset>
+
+            <fieldset class="bn-cobox">
+              <legend><span class="bn-cobox__n">3</span>{CO.payment}</legend>
+              <div class="bn-rcards bn-rcards--3">
+                {pays.map((p, i) => (
+                  <label class="bn-rcard">
+                    <input type="radio" name="pay" value={p} checked={i === 0} />
+                    <span><Icon name={p === 'cod' ? 'cash' : p} size={22} /><b>{CO.pay[p].t}</b><small>{CO.pay[p].d}</small></span>
+                  </label>
+                ))}
+              </div>
+              <div class="bn-paybox" data-bn-paybox="card">
+                <div class="bn-fields bn-fields--card">
+                  <label class="bn-field bn-field--full">
+                    <span>{CO.cardNumber}</span>
+                    <input type="text" name="card" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="4242 4242 4242 4242" maxlength="19" aria-describedby="bn-e-card" />
+                    <small class="bn-err" id="bn-e-card" data-bn-e="card" hidden></small>
+                  </label>
+                  <label class="bn-field">
+                    <span>{CO.cardExp}</span>
+                    <input type="text" name="exp" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="MM/YY" maxlength="5" aria-describedby="bn-e-exp" />
+                    <small class="bn-err" id="bn-e-exp" data-bn-e="exp" hidden></small>
+                  </label>
+                  <label class="bn-field">
+                    <span>{CO.cardCvc}</span>
+                    <input type="text" name="cvc" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="123" maxlength="3" aria-describedby="bn-e-cvc" />
+                    <small class="bn-err" id="bn-e-cvc" data-bn-e="cvc" hidden></small>
+                  </label>
+                </div>
+                <p class="bn-hint"><Icon name="check" size={14} />{CO.cardDemo}</p>
+              </div>
+              <div class="bn-paybox" data-bn-paybox="cliq" hidden>
+                <p class="bn-cliq"><span class="bn-cliq__alias" dir="ltr">{CLIQ}</span>{fill(CO.cliqHow, { alias: CLIQ })}</p>
+              </div>
+              <div class="bn-paybox" data-bn-paybox="cod" hidden>
+                <p class="bn-hint"><Icon name="cash" size={16} />{CO.codHow}</p>
+              </div>
+            </fieldset>
+
+            <label class="bn-check">
+              <input type="checkbox" name="remember" checked />
+              <span>{CO.saveDetails}</span>
+            </label>
+          </div>
+
+          <aside class="bn-sum" aria-labelledby="bn-h-sum">
+            <div class="bn-sum__in">
+              <div class="bn-sum__head">
+                <h2 id="bn-h-sum">{CO.summary}</h2>
+                <button type="button" class="bn-textbtn" data-bn-cart-open>{CO.edit}</button>
+              </div>
+              <ul class="bn-sum__list" data-bn-sum-list></ul>
+              <div class="bn-meter" data-bn-sum-meter>
+                <p data-bn-meter-l></p>
+                <span class="bn-meter__bar" aria-hidden="true"><i data-bn-meter-f></i></span>
+              </div>
+              <dl class="bn-sum__tot">
+                <div><dt>{CO.subtotal}</dt><dd data-bn-sum-sub>—</dd></div>
+                <div data-bn-sum-saverow hidden><dt>{CO.subSave}</dt><dd data-bn-sum-save>—</dd></div>
+                <div data-bn-sum-promo-row hidden><dt data-bn-sum-promo-l></dt><dd data-bn-sum-promo>—</dd></div>
+                <div><dt data-bn-sum-dl>{CO.deliveryFee}</dt><dd data-bn-sum-del>—</dd></div>
+                <div class="is-total"><dt>{CO.total}</dt><dd data-bn-sum-total aria-live="polite">—</dd></div>
+              </dl>
+              <p class="bn-sum__roast"><Icon name="flame" size={15} /><span data-bn-sum-roast></span></p>
+              <button type="submit" class="bn-btn bn-btn--orange bn-btn--lg bn-btn--block">{CO.place}<Icon name="arrow" /></button>
+              <p class="bn-sum__terms">{CO.terms}</p>
+            </div>
+          </aside>
+        </form>
+      </div>
+    </section>
+
+    <BrewCalc lang={lang} />
+
+    <section class="bn-view" data-view="notfound" aria-labelledby="bn-h-404" hidden>
+      <div class="bn-wrap bn-404">
+        <p class="bn-kicker" data-rv>{t.notFound.kicker}</p>
+        <h1 class="bn-ptitle" id="bn-h-404" tabindex="-1" data-rv>{t.notFound.title}</h1>
+        <p class="bn-404__body" data-rv>{t.notFound.body}</p>
+        <a class="bn-btn bn-btn--dark" href="#/" data-rv>{t.notFound.cta}</a>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ FOOTER ============ -->
+  <footer class="bn-foot">
+    <div class="bn-wrap">
+      <div class="bn-foot__grid">
+        <div class="bn-foot__brand">
+          <Logo lang={lang} tone="light" size={44} />
+          <p>{t.footer.tagline}</p>
+          <form class="bn-news" data-bn-news novalidate>
+            <h2 class="bn-foot__h">{t.footer.newsTitle}</h2>
+            <p class="bn-news__b">{t.footer.newsBody}</p>
+            <div class="bn-news__row">
+              <label class="bn-sr" for="bn-news-in">{t.footer.newsLabel}</label>
+              <input id="bn-news-in" type="email" name="email" dir="ltr" placeholder="you@example.com" autocomplete="email" aria-describedby="bn-news-msg" />
+              <button type="submit" class="bn-btn bn-btn--orange bn-btn--sm">{t.footer.newsBtn}</button>
+            </div>
+            <p class="bn-news__msg" id="bn-news-msg" data-bn-news-msg aria-live="polite"></p>
+          </form>
+        </div>
+        <div>
+          <h2 class="bn-foot__h">{t.footer.shop}</h2>
+          <ul class="bn-foot__links">
+            {origins.slice(0, 6).map((o) => <li><a href={`#/shop?origin=${o}`}>{N.origins[o]}</a></li>)}
+            <li><a href="#/subscribe">{t.nav.items[2].label}</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2 class="bn-foot__h">{t.footer.help}</h2>
+          <ul class="bn-foot__links">
+            {t.footer.helpLinks.map((l, i) => <li><a href={['#/story?s=faq', '#/brew', '#/story?s=wholesale', '#/story?s=faq'][i]}>{l}</a></li>)}
+          </ul>
+        </div>
+        <div>
+          <h2 class="bn-foot__h">{t.footer.visit}</h2>
+          <address class="bn-foot__addr">
+            <span>{ST.address[0]}<br />{ST.address[1]}</span>
+            <span dir="ltr" class="bn-foot__phone">{PHONE}</span>
+            {ST.hours.map((h) => <span>{h.d} · <span dir="ltr">{h.t}</span></span>)}
+          </address>
+          <div class="bn-foot__social">
+            {t.footer.socials.map((s) => <button type="button" class="bn-textbtn" data-bn-social={s}>{s}</button>)}
+          </div>
+        </div>
+      </div>
+      <div class="bn-foot__bar">
+        <p>{t.footer.rights}</p>
+        <button type="button" class="bn-textbtn" data-bn-top><Icon name="up" size={16} />{t.footer.top}</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ============ CART DRAWER ============ -->
+  <div class="bn-drawer" data-bn-drawer hidden>
+    <div class="bn-drawer__scrim" data-bn-cart-close></div>
+    <div class="bn-drawer__panel" role="dialog" aria-modal="true" aria-labelledby="bn-h-cart" tabindex="-1" data-bn-panel>
+      <div class="bn-drawer__head">
+        <h2 id="bn-h-cart">{t.cart.title} <span class="bn-drawer__n" data-bn-cart-n>0</span></h2>
+        <button type="button" class="bn-iconbtn" data-bn-cart-close aria-label={t.common.close}><Icon name="close" size={20} /></button>
+      </div>
+      <div class="bn-meter bn-meter--drawer" data-bn-cart-meter>
+        <p data-bn-meter-l></p>
+        <span class="bn-meter__bar" aria-hidden="true"><i data-bn-meter-f></i></span>
+      </div>
+      <ul class="bn-lines" data-bn-cart-list></ul>
+      <div class="bn-drawer__empty" data-bn-cart-empty>
+        <Icon name="bean" size={40} />
+        <p>{t.cart.empty}</p>
+        <a class="bn-btn bn-btn--dark" href="#/shop" data-bn-cart-close>{t.cart.emptyCta}</a>
+      </div>
+      <div class="bn-drawer__foot" data-bn-cart-foot>
+        <p class="bn-drawer__sub"><span>{t.cart.subtotal}</span><b data-bn-cart-sub>—</b></p>
+        <p class="bn-hint">{t.cart.note}</p>
+        <form class="bn-promo" data-bn-promo novalidate>
+          <label class="bn-promo__l" for="bn-promo-in">{t.cart.promoTitle}</label>
+          <div class="bn-promo__row">
+            <input id="bn-promo-in" name="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder={t.cart.promoPh} aria-describedby="bn-promo-msg" />
+            <button type="submit" class="bn-btn bn-btn--dark bn-btn--sm">{t.cart.promoApply}</button>
+          </div>
+          <p class="bn-hint" id="bn-promo-msg" data-bn-promo-msg aria-live="polite">{t.cart.promoHint}</p>
+        </form>
+        <p class="bn-drawer__sub bn-promo__applied" data-bn-cart-promo hidden><span>{t.cart.promoRow} <small data-bn-promo-code></small> <button type="button" class="bn-textbtn" data-bn-promo-rm>{t.cart.promoRemove}</button></span><b data-bn-cart-disc>—</b></p>
+        <a class="bn-btn bn-btn--orange bn-btn--lg bn-btn--block" href="#/checkout" data-bn-cart-close>{t.cart.checkout}<Icon name="arrow" /></a>
+        <button type="button" class="bn-textbtn bn-drawer__cont" data-bn-cart-close>{t.cart.continue}</button>
+        <p class="bn-drawer__saved"><Icon name="check" size={13} />{t.cart.saved}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="bn-toast" data-bn-toast hidden>
+    <Icon name="check" size={18} />
+    <span data-bn-toast-t></span>
+    <button type="button" class="bn-textbtn" data-bn-cart-open>{t.nav.cart}</button>
+  </div>
+  <p class="bn-sr" aria-live="polite" data-bn-live></p>
+</div>
+
+<script>
+  import { gsap } from 'gsap';
+  import { initBrewCalc } from './brew-calc';
+  import {
+    content,
+    products,
+    productById,
+    unitPrice,
+    money,
+    recipes,
+    zoneFee,
+    zoneSameDay,
+    cardamomFee,
+    ROAST_DAYS,
+    FREE_DELIVERY,
+    MAX_QTY,
+    REST_DAYS,
+    PEAK_END,
+    PHONE,
+    CLIQ,
+    PROMOS,
+    type Product,
+    type ProductId,
+    type Weight,
+    type Grind,
+    type Freq,
+    type Brew,
+    type ZoneId,
+    type Pay,
+  } from './content';
+
+  const root = document.querySelector<HTMLElement>('[data-bn]');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const lang = root.dataset.lang === 'ar' ? 'ar' : 'en';
+    const isAr = lang === 'ar';
+    const t = content[lang];
+    const N = t.names;
+    const S = t.shop;
+    const P = t.product;
+    const C = t.cart;
+    const B = t.subscribe;
+    const ST = t.story;
+    const CO = t.checkout;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const $ = <T extends Element = HTMLElement>(sel: string, el: ParentNode = root) => el.querySelector<T>(sel);
+    const $$ = <T extends Element = HTMLElement>(sel: string, el: ParentNode = root) => Array.from(el.querySelectorAll<T>(sel));
+    const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
+    const fmt = (fils: number) => money(fils, lang);
+    const sep = isAr ? '، ' : ', ';
+    const notice = (title: string, body: string, preview?: string) => {
+      const fn = (window as unknown as { nbDemoNotice?: (a: string, b: string, c?: string) => void }).nbDemoNotice;
+      if (fn) fn(title, body, preview);
+      else window.alert(`${title}\n\n${body}${preview ? `\n\n${preview}` : ''}`);
+    };
+    const live = $('[data-bn-live]');
+    const say = (msg: string) => {
+      if (!live) return;
+      live.textContent = '';
+      window.setTimeout(() => (live.textContent = msg), 40);
+    };
+    const store = {
+      get<T>(k: string): T | null {
+        try {
+          const raw = window.localStorage.getItem(k);
+          return raw ? (JSON.parse(raw) as T) : null;
+        } catch {
+          return null;
+        }
+      },
+      set(k: string, v: unknown) {
+        try {
+          window.localStorage.setItem(k, JSON.stringify(v));
+        } catch {
+          /* storage unavailable (private mode) — the page still works */
+        }
+      },
+      del(k: string) {
+        try {
+          window.localStorage.removeItem(k);
+        } catch {
+          /* ignore */
+        }
+      },
+    };
+    root.classList.add('is-js');
+    if (!reduce) root.classList.add('is-motion');
+
+    /* ================= Amman clock & roast dates ================= */
+    const now = (() => {
+      try {
+        const parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'Asia/Amman',
+          weekday: 'short',
+          year: 'numeric',
+          month: 'numeric',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: 'numeric',
+          hourCycle: 'h23',
+        }).formatToParts(new Date());
+        const get = (k: string) => parts.find((p) => p.type === k)?.value ?? '';
+        const dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'));
+        return { y: +get('year'), m: +get('month'), d: +get('day'), dow: Math.max(0, dow), h: +get('hour') % 24, min: +get('minute') };
+      } catch {
+        const n = new Date();
+        return { y: n.getFullYear(), m: n.getMonth() + 1, d: n.getDate(), dow: n.getDay(), h: n.getHours(), min: n.getMinutes() };
+      }
+    })();
+    const locale = isAr ? 'ar-JO-u-nu-latn' : 'en-GB';
+    const dayDate = (off: number) => new Date(Date.UTC(now.y, now.m - 1, now.d + off));
+    const fDay = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const fLong = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+    const fShort = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const dowAt = (off: number) => (((now.dow + off) % 7) + 7) % 7;
+    const ROAST_DONE_H = 11;
+    /** days since this coffee last came out of the drum */
+    const lastRoast = (p: Product) => {
+      for (let k = 0; k < 8; k++) {
+        if (k === 0 && now.h < ROAST_DONE_H) continue;
+        if (p.roastDays.includes(dowAt(-k))) return k;
+      }
+      return 7;
+    };
+    /** days until the next roast an order placed now would make (cut-off 8 pm the day before) */
+    const nextRoast = (days: number[]) => {
+      const min = now.h < 20 ? 1 : 2;
+      for (let k = min; k < min + 8; k++) if (days.includes(dowAt(k))) return k;
+      return min;
+    };
+    const relWhen = (k: number) => {
+      if (k <= 0) return t.common.today;
+      if (k === 1) return t.common.yesterday;
+      if (isAr && k === 2) return 'قبل يومين';
+      return fill(t.common.daysAgo, { n: k });
+    };
+    const relNext = (k: number) => (k === 1 ? `${t.common.tomorrow} · ${fDay.format(dayDate(k))}` : fDay.format(dayDate(k)));
+    const globalNext = nextRoast(ROAST_DAYS);
+
+    $$('[data-bn-roasted]').forEach((el) => {
+      const p = productById(el.dataset.bnRoasted || '');
+      if (p) el.textContent = fill(S.roastedAgo, { when: isAr ? relWhen(lastRoast(p)) : relWhen(lastRoast(p)).toLowerCase() });
+    });
+    const nextEl = $('[data-bn-next-roast]');
+    if (nextEl) nextEl.textContent = relNext(globalNext);
+    const stampEl = $('[data-bn-stamp-date]');
+    const house = productById('weibdeh');
+    if (stampEl && house) stampEl.textContent = fShort.format(dayDate(-lastRoast(house)));
+
+    /* ---------- roast calendar: order cut-off, two-week strip, the selected day's lineup ---------- */
+    const cal = $('[data-bn-cal]');
+    if (cal) {
+      const H2 = t.home;
+      const panels = $$('[data-bn-cal-panel]');
+      const yours = nextRoast(ROAST_DAYS);
+      const btns: HTMLButtonElement[] = [];
+      const select = (k: number, focus = false) => {
+        const dow = dowAt(k);
+        btns.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.k) === k)));
+        panels.forEach((pn) => {
+          const on = Number(pn.dataset.bnCalPanel) === dow;
+          pn.hidden = !on;
+          if (!on) return;
+          const date = $('[data-bn-cal-date]', pn);
+          if (date) date.textContent = k === 0 ? `${t.common.today} · ${fLong.format(dayDate(k))}` : fLong.format(dayDate(k));
+          const flag = $('[data-bn-cal-flag]', pn);
+          if (flag) {
+            const txt = k === 0 ? (now.h < ROAST_DONE_H ? H2.calNow : H2.calDone) : k === yours ? H2.calYours : '';
+            flag.textContent = txt;
+            flag.hidden = !txt;
+            flag.classList.toggle('is-now', k === 0 && now.h < ROAST_DONE_H);
+          }
+          pn.classList.remove('is-swap');
+          void pn.offsetWidth;
+          pn.classList.add('is-swap');
+        });
+        if (focus) btns.find((b) => Number(b.dataset.k) === k)?.focus();
+      };
+      const cells: HTMLLIElement[] = [];
+      for (let k = 0; k < 14; k++) {
+        const dow = dowAt(k);
+        const roasting = ROAST_DAYS.includes(dow);
+        const li = document.createElement('li');
+        li.className = `bn-cal__d${roasting ? ' is-roast' : ''}${k === 0 ? ' is-today' : ''}${dow === 5 ? ' is-fri' : ''}${k === yours ? ' is-yours' : ''}`;
+        const el = document.createElement(roasting ? 'button' : 'div');
+        el.className = 'bn-cal__btn';
+        const wd = document.createElement('span');
+        wd.className = 'bn-cal__wd';
+        wd.textContent = k === 0 ? t.common.today : N.daysShort[dow];
+        const dd = document.createElement('b');
+        dd.textContent = String(dayDate(k).getUTCDate());
+        wd.setAttribute('aria-hidden', 'true');
+        dd.setAttribute('aria-hidden', 'true');
+        const sr = document.createElement('span');
+        sr.className = 'bn-sr';
+        const line = products.filter((p) => p.roastDays.includes(dow));
+        sr.textContent = `${fLong.format(dayDate(k))} · ${roasting ? fill(H2.calCount, { n: line.length }) : dow === 5 ? H2.calFriday : H2.calRest}${k === yours ? ` · ${H2.calYours}` : ''}`;
+        el.append(wd, dd);
+        if (roasting) {
+          const dots = document.createElement('span');
+          dots.className = 'bn-cal__dots';
+          dots.setAttribute('aria-hidden', 'true');
+          line.forEach((p) => {
+            const i = document.createElement('i');
+            i.style.background = p.label;
+            dots.append(i);
+          });
+          el.append(dots);
+          const b = el as HTMLButtonElement;
+          b.type = 'button';
+          b.dataset.k = String(k);
+          b.setAttribute('aria-controls', `bn-cal-p${dow}`);
+          b.addEventListener('click', () => select(k));
+          b.addEventListener('keydown', (e) => {
+            const i = btns.indexOf(b);
+            const fwd = isAr ? 'ArrowLeft' : 'ArrowRight';
+            const back = isAr ? 'ArrowRight' : 'ArrowLeft';
+            let j = -1;
+            if (e.key === fwd) j = Math.min(btns.length - 1, i + 1);
+            else if (e.key === back) j = Math.max(0, i - 1);
+            else if (e.key === 'Home') j = 0;
+            else if (e.key === 'End') j = btns.length - 1;
+            if (j < 0) return;
+            e.preventDefault();
+            select(Number(btns[j].dataset.k), true);
+          });
+          btns.push(b);
+        }
+        el.append(sr);
+        li.append(el);
+        cells.push(li);
+      }
+      cal.replaceChildren(...cells);
+      // open on the roast that matters most: today's while it's still in the drum, otherwise the one a new order makes
+      const first = ROAST_DAYS.includes(now.dow) && now.h < ROAST_DONE_H ? 0 : yours;
+      select(first);
+      const sel = btns.find((b) => Number(b.dataset.k) === first);
+      if (sel && cal.scrollWidth > cal.clientWidth) cal.scrollLeft = sel.offsetLeft - cal.clientWidth / 2 + sel.offsetWidth / 2;
+
+      // the cut-off: a live countdown when it's tonight, a plain deadline when it's later in the week
+      const cut = $('[data-bn-cut]');
+      const cutText = $('[data-bn-cut-text]');
+      const cutBar = $('[data-bn-cut-bar]');
+      if (cut && cutText) {
+        const day = N.days[dowAt(yours)];
+        const render = () => {
+          const t0 = new Date();
+          const left = (20 * 60 - (now.h * 60 + now.min)) - Math.floor((t0.getTime() - started) / 60000);
+          if (yours === 1 && left > 0) {
+            const h = Math.floor(left / 60), m = left % 60;
+            const time = h ? `${h} ${H2.calH} ${m} ${H2.calM}` : `${m} ${H2.calM}`;
+            cutText.innerHTML = '';
+            const b = document.createElement('b');
+            b.textContent = time;
+            cutText.append(...fill(H2.calCutToday, { time: '\u0000', day }).split('\u0000').flatMap((part, i) => (i ? [b, part] : [part])));
+            cutBar?.style.setProperty('--p', String(Math.max(0, Math.min(1, 1 - left / (24 * 60)))));
+            cut.classList.add('is-live');
+          } else {
+            cutText.textContent = yours === 2 ? fill(H2.calCutByTomorrow, { day }) : fill(H2.calCutBy, { when: N.days[dowAt(yours - 1)], day });
+            cut.classList.remove('is-live');
+          }
+        };
+        const started = Date.now();
+        render();
+        cut.hidden = false;
+        window.setInterval(render, 30000);
+      }
+    }
+
+    /* ================= header, menu, scroll ================= */
+    const head = $('[data-bn-head]');
+    const burger = $<HTMLButtonElement>('[data-bn-burger]');
+    const burgerL = $('[data-bn-burger-l]');
+    const menu = $('[data-bn-menu]');
+    const setMenu = (open: boolean) => {
+      if (!burger || !menu) return;
+      burger.setAttribute('aria-expanded', String(open));
+      menu.hidden = !open;
+      if (burgerL) burgerL.textContent = open ? t.nav.closeMenu : t.nav.menu;
+      root.classList.toggle('is-menu', open);
+    };
+    burger?.addEventListener('click', () => setMenu(burger.getAttribute('aria-expanded') !== 'true'));
+    window.addEventListener('resize', () => {
+      if (window.innerWidth >= 960) setMenu(false);
+    });
+    const onScroll = () => head?.classList.toggle('is-scrolled', window.scrollY > 10);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    $('[data-bn-top]')?.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+      $<HTMLElement>('#bn-main')?.focus({ preventScroll: true });
+    });
+
+    /* ---------- scroll reveal ---------- */
+    const io =
+      'IntersectionObserver' in window
+        ? new IntersectionObserver(
+            (entries) => {
+              entries.forEach((en) => {
+                if (en.isIntersecting) {
+                  en.target.classList.add('is-in');
+                  io?.unobserve(en.target);
+                }
+              });
+            },
+            { rootMargin: '0px 0px -6% 0px' }
+          )
+        : null;
+    $$('[data-sr]').forEach((el) => (io ? io.observe(el) : el.classList.add('is-in')));
+
+    let current = '';
+
+    /* ================= cart ================= */
+    type Line = { pid: string; w: Weight; g: Grind; c: boolean; f: Freq; q: number };
+    const CART_KEY = 'bunn:cart';
+    const WEIGHTS: Weight[] = ['250', '500', '1000'];
+    const GRINDS: Grind[] = ['whole', 'espresso', 'filter', 'french', 'turkish'];
+    const loadCart = (): Line[] => {
+      const raw = store.get<unknown>(CART_KEY);
+      if (!Array.isArray(raw)) return [];
+      return raw
+        .filter((x): x is Line => {
+          if (!x || typeof x !== 'object') return false;
+          const l = x as Line;
+          return !!productById(String(l.pid)) && WEIGHTS.includes(l.w) && GRINDS.includes(l.g) && [0, 2, 4].includes(l.f) && Number.isFinite(l.q);
+        })
+        .map((l) => ({ ...l, c: !!l.c && l.g === 'turkish', q: Math.min(MAX_QTY, Math.max(1, Math.round(l.q))) }));
+    };
+    let cart: Line[] = loadCart();
+    /* promo code: percent off the coffee subtotal (delivery is not discounted) */
+    const PROMO_KEY = 'bunn:promo';
+    const isPromo = (c: string | null): c is string => !!c && Object.prototype.hasOwnProperty.call(PROMOS, c);
+    let promo: string | null = (() => {
+      const c = store.get<string>(PROMO_KEY);
+      return isPromo(c) ? c : null;
+    })();
+    const discountOf = (sub: number) => (promo ? Math.round((sub * PROMOS[promo]) / 100 / 50) * 50 : 0);
+    const keyOf = (l: Line) => `${l.pid}|${l.w}|${l.g}|${l.c ? 1 : 0}|${l.f}`;
+    const pName = (pid: string) => (pid === 'roaster' ? B.roasterChoice : t.coffees[pid as ProductId]?.name ?? pid);
+    const unitOf = (l: Line) => {
+      const p = productById(l.pid);
+      return p ? unitPrice(p, l.w, l.c, l.f) : 0;
+    };
+    const regularOf = (l: Line) => {
+      const p = productById(l.pid);
+      return p ? unitPrice(p, l.w, l.c, 0) : 0;
+    };
+    const metaOf = (l: Line) => [N.weights[l.w], N.grinds[l.g], l.c ? C.cardamom : ''].filter(Boolean).join(' · ');
+    const totals = () => {
+      let count = 0;
+      let sub = 0;
+      let save = 0;
+      cart.forEach((l) => {
+        count += l.q;
+        sub += unitOf(l) * l.q;
+        save += (regularOf(l) - unitOf(l)) * l.q;
+      });
+      const disc = discountOf(sub);
+      return { count, sub, save, disc, net: sub - disc };
+    };
+    const saveCart = () => store.set(CART_KEY, cart);
+    const addLine = (l: Line) => {
+      const k = keyOf(l);
+      const ex = cart.find((x) => keyOf(x) === k);
+      if (ex) ex.q = Math.min(MAX_QTY, ex.q + l.q);
+      else cart = [...cart, { ...l, q: Math.min(MAX_QTY, l.q) }];
+      saveCart();
+      renderCart();
+    };
+    const ICON = {
+      minus: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>',
+      plus: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+      close: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+      repeat: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H19M16 3l3 3-3 3"/><path d="M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H5M8 21l-3-3 3-3"/></svg>',
+    };
+    const el = (tag: string, cls?: string, text?: string) => {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text != null) e.textContent = text;
+      return e;
+    };
+    const swatch = (pid: string) => {
+      const p = productById(pid);
+      const s = el('span', 'bn-line__sw');
+      s.setAttribute('aria-hidden', 'true');
+      if (p) {
+        s.style.setProperty('--lab', p.label);
+        s.style.setProperty('--lab-ink', p.ink);
+      }
+      return s;
+    };
+
+    const cartList = $('[data-bn-cart-list]');
+    const renderMeters = (sub: number) => {
+      $$('[data-bn-cart-meter], [data-bn-sum-meter]').forEach((m) => {
+        const l = $('[data-bn-meter-l]', m);
+        const f = $('[data-bn-meter-f]', m);
+        const got = sub >= FREE_DELIVERY;
+        m.classList.toggle('is-free', got);
+        if (l) l.textContent = got ? C.gotFree : fill(C.toFree, { amount: fmt(FREE_DELIVERY - sub) });
+        if (f) f.style.width = `${Math.min(100, (sub / FREE_DELIVERY) * 100)}%`;
+      });
+    };
+    function renderPromo(disc: number) {
+      const on = !!promo && disc > 0;
+      const code = promo ?? '';
+      const row = $('[data-bn-cart-promo]');
+      if (row) row.hidden = !on;
+      const codeEl = $('[data-bn-promo-code]');
+      if (codeEl) codeEl.textContent = code;
+      const discEl = $('[data-bn-cart-disc]');
+      if (discEl) discEl.textContent = on ? `−${fmt(disc)}` : '';
+      const sRow = $('[data-bn-sum-promo-row]');
+      if (sRow) sRow.hidden = !on;
+      const sL = $('[data-bn-sum-promo-l]');
+      if (sL) sL.textContent = on ? fill(C.promoLine, { code, pct: PROMOS[code] }) : '';
+      const sV = $('[data-bn-sum-promo]');
+      if (sV) sV.textContent = on ? `−${fmt(disc)}` : '';
+    }
+
+    const renderCart = () => {
+      const { count, sub, net, disc } = totals();
+      if (cartList) {
+        cartList.replaceChildren(
+          ...cart.map((l) => {
+            const k = keyOf(l);
+            const name = pName(l.pid);
+            const li = el('li', 'bn-line');
+            const main = el('div', 'bn-line__main');
+            const nm = el('p', 'bn-line__name', name);
+            const meta = el('p', 'bn-line__meta', metaOf(l));
+            main.append(nm, meta);
+            if (l.f) {
+              const s = el('p', 'bn-line__subtag');
+              s.innerHTML = ICON.repeat;
+              s.append(document.createTextNode(fill(C.sub, { freq: N.freq[l.f] })));
+              main.append(s);
+            }
+            const row = el('div', 'bn-line__row');
+            const qty = el('div', 'bn-qty bn-qty--sm');
+            qty.setAttribute('role', 'group');
+            qty.setAttribute('aria-label', `${t.common.qty} — ${name}`);
+            const dec = el('button') as HTMLButtonElement;
+            dec.type = 'button';
+            dec.innerHTML = ICON.minus;
+            dec.dataset.bnLq = '-1';
+            dec.dataset.key = k;
+            dec.setAttribute('aria-label', `${t.common.decrease} — ${name}`);
+            const out = el('output', '', String(l.q));
+            const inc = el('button') as HTMLButtonElement;
+            inc.type = 'button';
+            inc.innerHTML = ICON.plus;
+            inc.dataset.bnLq = '1';
+            inc.dataset.key = k;
+            inc.disabled = l.q >= MAX_QTY;
+            inc.setAttribute('aria-label', `${t.common.increase} — ${name}`);
+            qty.append(dec, out, inc);
+            const price = el('b', 'bn-line__price', fmt(unitOf(l) * l.q));
+            row.append(qty, price);
+            main.append(row);
+            const rm = el('button', 'bn-line__rm') as HTMLButtonElement;
+            rm.type = 'button';
+            rm.innerHTML = ICON.close;
+            rm.dataset.bnRm = k;
+            rm.setAttribute('aria-label', `${t.common.remove} — ${name}`);
+            li.append(swatch(l.pid), main, rm);
+            return li;
+          })
+        );
+      }
+      const empty = cart.length === 0;
+      const emptyEl = $('[data-bn-cart-empty]');
+      const foot = $('[data-bn-cart-foot]');
+      const meter = $('[data-bn-cart-meter]');
+      if (emptyEl) emptyEl.hidden = !empty;
+      if (foot) foot.hidden = empty;
+      if (meter) meter.hidden = empty;
+      if (cartList) cartList.hidden = empty;
+      const subEl = $('[data-bn-cart-sub]');
+      if (subEl) subEl.textContent = fmt(sub);
+      renderPromo(disc);
+      const nEl = $('[data-bn-cart-n]');
+      if (nEl) nEl.textContent = String(count);
+      $$('[data-bn-badge]').forEach((b) => {
+        b.textContent = String(count);
+        b.classList.toggle('is-empty', count === 0);
+      });
+      $$('.bn-cartbtn').forEach((b) => b.setAttribute('aria-label', fill(t.nav.cartCount, { n: count })));
+      renderMeters(net);
+      renderSummary();
+      if (current === 'checkout') renderCheckoutState();
+    };
+
+    cartList?.addEventListener('click', (e) => {
+      const target = e.target as Element;
+      const q = target.closest<HTMLElement>('[data-bn-lq]');
+      const rm = target.closest<HTMLElement>('[data-bn-rm]');
+      if (q?.dataset.key) {
+        const line = cart.find((x) => keyOf(x) === q.dataset.key);
+        if (!line) return;
+        const nq = line.q + Number(q.dataset.bnLq);
+        if (nq <= 0) {
+          cart = cart.filter((x) => x !== line);
+          say(fill(C.removed, { item: pName(line.pid) }));
+          saveCart();
+          renderCart();
+          $<HTMLElement>('[data-bn-panel]')?.focus();
+          return;
+        }
+        line.q = Math.min(MAX_QTY, nq);
+        saveCart();
+        renderCart();
+        say(fill(C.updated, { item: pName(line.pid), n: line.q }));
+        $<HTMLButtonElement>(`[data-bn-lq="${q.dataset.bnLq}"][data-key="${CSS.escape(q.dataset.key)}"]`, cartList)?.focus();
+      } else if (rm?.dataset.bnRm) {
+        const line = cart.find((x) => keyOf(x) === rm.dataset.bnRm);
+        cart = cart.filter((x) => keyOf(x) !== rm.dataset.bnRm);
+        saveCart();
+        renderCart();
+        if (line) say(fill(C.removed, { item: pName(line.pid) }));
+        ($<HTMLElement>('[data-bn-rm]', cartList) ?? $<HTMLElement>('[data-bn-panel]'))?.focus();
+      }
+    });
+
+    /* ---------- promo code ---------- */
+    const promoForm = $<HTMLFormElement>('[data-bn-promo]');
+    const promoMsg = $('[data-bn-promo-msg]');
+    const setPromoMsg = (msg: string, bad = false) => {
+      if (!promoMsg) return;
+      promoMsg.textContent = msg;
+      promoMsg.className = bad ? 'bn-err' : 'bn-hint';
+    };
+    promoForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = promoForm.elements.namedItem('code') as HTMLInputElement | null;
+      const code = (input?.value || '').trim().toUpperCase();
+      if (!code) {
+        setPromoMsg(C.promoEmpty, true);
+        input?.focus();
+        return;
+      }
+      if (!isPromo(code)) {
+        input?.setAttribute('aria-invalid', 'true');
+        setPromoMsg(C.promoBad, true);
+        input?.focus();
+        return;
+      }
+      promo = code;
+      store.set(PROMO_KEY, code);
+      if (input) {
+        input.value = '';
+        input.removeAttribute('aria-invalid');
+      }
+      const ok = fill(C.promoOk, { code, pct: PROMOS[code] });
+      setPromoMsg(ok);
+      renderCart();
+      say(ok);
+    });
+    $('[data-bn-promo-rm]')?.addEventListener('click', () => {
+      promo = null;
+      store.del(PROMO_KEY);
+      setPromoMsg(C.promoRemoved);
+      renderCart();
+      say(C.promoRemoved);
+      $<HTMLInputElement>('[data-bn-promo] input')?.focus();
+    });
+
+    /* ---------- drawer (modal dialog with focus trap) ---------- */
+    const drawer = $('[data-bn-drawer]');
+    const panel = $<HTMLElement>('[data-bn-panel]');
+    const outside = $$<HTMLElement>(':scope > header, :scope > main, :scope > footer');
+    let lastFocus: HTMLElement | null = null;
+    let closeTimer = 0;
+    const isOpen = () => !!drawer && !drawer.hidden && drawer.classList.contains('is-open');
+    const openDrawer = () => {
+      if (!drawer || !panel) return;
+      window.clearTimeout(closeTimer);
+      setMenu(false);
+      hideToast();
+      lastFocus = (document.activeElement as HTMLElement) || null;
+      drawer.hidden = false;
+      outside.forEach((o) => o.setAttribute('inert', ''));
+      root.classList.add('is-locked');
+      requestAnimationFrame(() => {
+        drawer.classList.add('is-open');
+        ($<HTMLElement>('[data-bn-cart-close].bn-iconbtn', panel) ?? panel).focus();
+      });
+    };
+    const closeDrawer = (restore = true) => {
+      if (!drawer || drawer.hidden) return;
+      drawer.classList.remove('is-open');
+      outside.forEach((o) => o.removeAttribute('inert'));
+      root.classList.remove('is-locked');
+      closeTimer = window.setTimeout(() => (drawer.hidden = true), reduce ? 0 : 320);
+      if (restore && lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+    };
+    root.addEventListener('click', (e) => {
+      const target = e.target as Element;
+      if (target.closest('[data-bn-cart-open]')) {
+        e.preventDefault();
+        openDrawer();
+        return;
+      }
+      const closer = target.closest('[data-bn-cart-close]');
+      if (closer) closeDrawer(closer.tagName !== 'A' || (closer as HTMLAnchorElement).hash === location.hash);
+    });
+    panel?.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const f = $$<HTMLElement>('a[href], button:not([disabled]), input, select, [tabindex="0"]', panel).filter((x) => x.offsetParent !== null);
+      if (!f.length) return;
+      const first = f[0];
+      const last = f[f.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (isOpen()) {
+        closeDrawer();
+      } else if (burger?.getAttribute('aria-expanded') === 'true') {
+        setMenu(false);
+        burger.focus();
+      }
+    });
+
+    /* ---------- toast + fly-to-cart ---------- */
+    const toast = $('[data-bn-toast]');
+    let toastTimer = 0;
+    function hideToast() {
+      if (toast) toast.hidden = true;
+    }
+    const showToast = (msg: string) => {
+      if (!toast) return;
+      const tt = $('[data-bn-toast-t]', toast);
+      if (tt) tt.textContent = msg;
+      toast.hidden = false;
+      if (!reduce) gsap.fromTo(toast, { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: 'power3.out', clearProps: 'transform,opacity' });
+      window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(hideToast, 3200);
+    };
+    const bump = () => {
+      if (reduce) return;
+      $$('[data-bn-badge]').forEach((b) => gsap.fromTo(b, { scale: 1.6 }, { scale: 1, duration: 0.5, ease: 'back.out(3)', clearProps: 'transform' }));
+    };
+    const fly = (from: Element) => {
+      const target = $('.bn-cartbtn');
+      if (reduce || !target) return bump();
+      const a = from.getBoundingClientRect();
+      const b = target.getBoundingClientRect();
+      const dot = el('span', 'bn-fly');
+      dot.setAttribute('aria-hidden', 'true');
+      dot.style.left = `${a.left + a.width / 2 - 9}px`;
+      dot.style.top = `${a.top + a.height / 2 - 9}px`;
+      root.append(dot);
+      gsap.to(dot, {
+        x: b.left + b.width / 2 - (a.left + a.width / 2),
+        y: b.top + b.height / 2 - (a.top + a.height / 2),
+        scale: 0.5,
+        rotate: 220,
+        duration: 0.7,
+        ease: 'power2.in',
+        onComplete: () => {
+          dot.remove();
+          bump();
+        },
+      });
+    };
+
+    root.addEventListener('click', (e) => {
+      const btn = (e.target as Element).closest<HTMLButtonElement>('[data-bn-quick]');
+      if (!btn) return;
+      const pid = btn.dataset.bnQuick || '';
+      if (!productById(pid)) return;
+      addLine({ pid, w: '250', g: 'whole', c: false, f: 0, q: 1 });
+      const msg = fill(P.added, { item: `${pName(pid)} · ${N.weights['250']}` });
+      showToast(msg);
+      say(msg);
+      fly(btn);
+    });
+
+    /* ================= shop: filters + sort ================= */
+    type FKey = 'origin' | 'roast' | 'brew';
+    const fsel: Record<FKey, Set<string>> = { origin: new Set(), roast: new Set(), brew: new Set() };
+    let sort = 'featured';
+    const fInputs = $$<HTMLInputElement>('[data-bn-f]');
+    const shopGrid = $('[data-bn-shopgrid]');
+    const shopCards = shopGrid ? $$<HTMLElement>('[data-bn-card]', shopGrid) : [];
+    const sortSel = $<HTMLSelectElement>('[data-bn-sort]');
+    const fToggle = $<HTMLButtonElement>('[data-bn-ftoggle]');
+    const fBody = $('[data-bn-fbody]');
+    const matchKey = (card: HTMLElement, k: FKey, set: Set<string>) => {
+      if (!set.size) return true;
+      if (k === 'brew') return (card.dataset.brews || '').split(' ').some((b) => set.has(b));
+      return set.has(card.dataset[k] || '');
+    };
+    const matches = (card: HTMLElement, skip?: FKey) =>
+      (['origin', 'roast', 'brew'] as FKey[]).every((k) => k === skip || matchKey(card, k, fsel[k]));
+    const syncInputs = () => fInputs.forEach((i) => (i.checked = fsel[i.dataset.bnF as FKey].has(i.value)));
+    const applyShop = (animate: boolean) => {
+      const shown = shopCards.filter((c) => matches(c));
+      shopCards.forEach((c) => (c.hidden = !shown.includes(c)));
+      const val = (c: HTMLElement) => productById(c.dataset.bnCard || '');
+      const sorted = [...shopCards].sort((a, b) => {
+        const pa = val(a);
+        const pb = val(b);
+        if (!pa || !pb) return 0;
+        const rank = Number(a.dataset.rank) - Number(b.dataset.rank);
+        if (sort === 'priceAsc') return pa.base - pb.base || rank;
+        if (sort === 'priceDesc') return pb.base - pa.base || rank;
+        if (sort === 'fresh') return lastRoast(pa) - lastRoast(pb) || rank;
+        if (sort === 'name') return t.coffees[pa.id].name.localeCompare(t.coffees[pb.id].name, lang);
+        return rank;
+      });
+      shopGrid?.append(...sorted);
+      const active = fsel.origin.size + fsel.roast.size + fsel.brew.size;
+      const countEl = $('[data-bn-count]');
+      if (countEl) countEl.textContent = !active ? fill(S.countAll, { n: shopCards.length }) : shown.length === 1 ? S.countOne : isAr && shown.length === 2 ? 'نوعان' : fill(S.count, { n: shown.length });
+      const empty = $('[data-bn-shopempty]');
+      if (empty) empty.hidden = shown.length > 0;
+      $$('[data-bn-clear]').forEach((b) => (b.hidden = active === 0 && !b.closest('[data-bn-shopempty]')));
+      const fc = $('[data-bn-fcount]');
+      if (fc) {
+        fc.hidden = active === 0;
+        fc.textContent = String(active);
+      }
+      // facet counts: how many coffees you'd see if you also ticked this option
+      $$('[data-bn-fc]').forEach((em) => {
+        const [k, v] = (em.dataset.bnFc || '').split(':') as [FKey, string];
+        const n = shopCards.filter((c) => matches(c, k) && matchKey(c, k, new Set([v]))).length;
+        em.textContent = String(n);
+        const input = em.closest('label')?.querySelector('input');
+        if (input) input.disabled = n === 0 && !input.checked;
+      });
+      if (animate && !reduce && shown.length) {
+        gsap.fromTo(shown, { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power2.out', stagger: 0.035, clearProps: 'transform,opacity' });
+      }
+    };
+    fInputs.forEach((i) =>
+      i.addEventListener('change', () => {
+        const set = fsel[i.dataset.bnF as FKey];
+        if (i.checked) set.add(i.value);
+        else set.delete(i.value);
+        applyShop(true);
+      })
+    );
+    sortSel?.addEventListener('change', () => {
+      sort = sortSel.value;
+      applyShop(true);
+    });
+    $$('[data-bn-clear]').forEach((b) =>
+      b.addEventListener('click', () => {
+        fsel.origin.clear();
+        fsel.roast.clear();
+        fsel.brew.clear();
+        syncInputs();
+        applyShop(true);
+        fInputs[0]?.focus();
+      })
+    );
+    const setFilters = (open: boolean) => {
+      if (!fToggle || !fBody) return;
+      fToggle.setAttribute('aria-expanded', String(open));
+      fBody.classList.toggle('is-open', open);
+      const l = $('[data-bn-ftoggle-l]', fToggle);
+      if (l) l.textContent = open ? S.hideFilters : S.showFilters;
+    };
+    fToggle?.addEventListener('click', () => setFilters(fToggle.getAttribute('aria-expanded') !== 'true'));
+    applyShop(false);
+
+    /* ================= product detail ================= */
+    const pd = $('[data-bn-pd]');
+    const buy = $<HTMLFormElement>('[data-bn-buy]');
+    let cur: Product | null = null;
+    let qty = 1;
+    const grindBrew = (p: Product, g: Grind): Brew => (g === 'whole' ? p.brews[0] : g);
+    const buyState = () => {
+      const fd = buy ? new FormData(buy) : new FormData();
+      const w = (fd.get('w') as Weight) || '250';
+      const g = (fd.get('g') as Grind) || 'whole';
+      const c = fd.get('c') === 'on' && g === 'turkish';
+      const sub = fd.get('mode') === 'sub';
+      const f = (sub ? Number(fd.get('f') || 2) : 0) as Freq;
+      return { w, g, c, f };
+    };
+    const setText = (sel: string, txt: string) => {
+      const n = $(sel);
+      if (n) n.textContent = txt;
+    };
+    const updateBuy = () => {
+      if (!cur || !buy) return;
+      const p = cur;
+      const s = buyState();
+      $$('[data-bn-wprice]', buy).forEach((n) => (n.textContent = fmt(unitPrice(p, n.dataset.bnWprice as Weight, s.c, s.f))));
+      const card = $('[data-bn-cardamom]', buy);
+      if (card) card.hidden = s.g !== 'turkish';
+      setText('[data-bn-cardamom-fee]', `+${fmt(cardamomFee[s.w])}`);
+      const once = unitPrice(p, s.w, s.c, 0);
+      const subP = unitPrice(p, s.w, s.c, 2);
+      setText('[data-bn-mode-once]', fmt(once));
+      setText('[data-bn-mode-sub]', `${fmt(subP)} · ${P.perDelivery}`);
+      const fr = $('[data-bn-freq]', buy);
+      if (fr) fr.hidden = s.f === 0;
+      const unit = unitPrice(p, s.w, s.c, s.f);
+      setText('[data-bn-total]', fmt(unit * qty));
+      const save = $('[data-bn-save]', buy);
+      if (save) {
+        save.hidden = s.f === 0;
+        save.textContent = fill(P.saveLine, { amount: fmt((once - unit) * qty) });
+      }
+      setText('[data-bn-qv]', String(qty));
+      const dec = $<HTMLButtonElement>('[data-bn-q="-1"]', buy);
+      const inc = $<HTMLButtonElement>('[data-bn-q="1"]', buy);
+      if (dec) dec.disabled = qty <= 1;
+      if (inc) inc.disabled = qty >= MAX_QTY;
+      // recipe follows the grind
+      const brew = grindBrew(p, s.g);
+      setText('[data-bn-recipe-h]', fill(P.recipeFor, { method: N.brews[brew] }));
+      (['dose', 'water', 'temp', 'time'] as const).forEach((k) => setText(`[data-bn-r="${k}"]`, recipes[brew][k]));
+      const steps = $('[data-bn-recipe-steps]');
+      if (steps) steps.replaceChildren(...P.recipeSteps[brew].map((x) => el('li', '', x)));
+    };
+    buy?.addEventListener('change', updateBuy);
+    buy?.addEventListener('click', (e) => {
+      const b = (e.target as Element).closest<HTMLButtonElement>('[data-bn-q]');
+      if (!b) return;
+      qty = Math.min(MAX_QTY, Math.max(1, qty + Number(b.dataset.bnQ)));
+      updateBuy();
+    });
+    buy?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!cur) return;
+      const s = buyState();
+      addLine({ pid: cur.id, w: s.w, g: s.g, c: s.c, f: s.f, q: qty });
+      say(fill(P.added, { item: `${pName(cur.id)} · ${N.weights[s.w]}` }));
+      bump();
+      openDrawer();
+    });
+
+    const showProduct = (p: Product) => {
+      cur = p;
+      const c = t.coffees[p.id];
+      if (pd) {
+        pd.style.setProperty('--lab', p.label);
+        pd.style.setProperty('--lab-ink', p.ink);
+      }
+      setText('[data-bn-pd-kicker]', `${N.origins[p.origin]} · ${N.process[p.process]}`);
+      setText('[data-bn-pd-name]', c.name);
+      setText('[data-bn-pd-crumb]', c.name);
+      setText('[data-bn-pd-region]', `${c.region} — ${c.producer}`);
+      setText('[data-bn-pd-desc]', c.desc);
+      setText('[data-bn-pd-process]', N.process[p.process]);
+      setText('[data-bn-pd-alt]', p.altitude);
+      setText('[data-bn-pd-roast]', N.roasts[p.roast]);
+      setText('[data-bn-pd-producer]', c.producer);
+      const ol = $<HTMLAnchorElement>('[data-bn-pd-originlink]');
+      if (ol) {
+        ol.textContent = N.origins[p.origin];
+        ol.href = `#/shop?origin=${p.origin}`;
+      }
+      const notes = $('[data-bn-pd-notes]');
+      if (notes) notes.replaceChildren(...c.notes.map((n) => el('li', '', n)));
+      $$('[data-bn-pd-bag]').forEach((b) => (b.hidden = b.dataset.bnPdBag !== p.id));
+      const badge = $('[data-bn-pd-badge]');
+      if (badge) {
+        badge.hidden = !p.badge;
+        badge.textContent = p.badge ? N.badges[p.badge] : '';
+      }
+      $$('[data-bn-taste]').forEach((bar) => {
+        const k = bar.dataset.bnTaste as 'acidity' | 'body' | 'sweetness';
+        const v = p.taste[k];
+        $$('i', bar).forEach((i, n) => i.classList.toggle('on', n < v));
+        bar.setAttribute('aria-label', `${P[k]}: ${v}/5`);
+      });
+      // freshness
+      const k = lastRoast(p);
+      setText('[data-bn-fresh-date]', fill(P.roastedOn, { date: fLong.format(dayDate(-k)) }));
+      setText('[data-bn-fresh-msg]', k < REST_DAYS ? fill(P.resting, { date: fDay.format(dayDate(REST_DAYS - k)) }) : fill(P.peak, { date: fShort.format(dayDate(PEAK_END - k)) }));
+      setText('[data-bn-fresh-next]', fill(P.nextRoast, { date: relNext(nextRoast(p.roastDays)) }));
+      const mark = $('[data-bn-fresh-mark]');
+      if (mark) mark.style.setProperty('inset-inline-start', `${(Math.min(k + 0.5, 35) / 35) * 100}%`);
+      // reset the form
+      buy?.reset();
+      qty = 1;
+      updateBuy();
+      // related: shared brew methods, same roast, same origin
+      const rel = $('[data-bn-related]');
+      if (rel) {
+        const score = (o: Product) =>
+          o.brews.filter((b) => p.brews.includes(b)).length + (o.roast === p.roast ? 2 : 0) + (o.origin === p.origin ? 1.5 : 0);
+        const picks = products
+          .filter((o) => o.id !== p.id)
+          .sort((a, b) => score(b) - score(a) || products.indexOf(a) - products.indexOf(b))
+          .slice(0, 3)
+          .map((o) => o.id as string);
+        const cards = $$<HTMLElement>('[data-bn-card]', rel);
+        cards.forEach((cd) => (cd.hidden = !picks.includes(cd.dataset.bnCard || '')));
+        rel.append(...picks.map((id) => cards.find((cd) => cd.dataset.bnCard === id)).filter((x): x is HTMLElement => !!x));
+      }
+      document.title = `${c.name} — ${t.brand.name} ${t.brand.sub}`;
+    };
+
+    /* ================= subscription builder ================= */
+    const builder = $<HTMLFormElement>('[data-bn-builder]');
+    const subState = () => {
+      const fd = builder ? new FormData(builder) : new FormData();
+      const pid = String(fd.get('sp') || 'roaster');
+      const w = (fd.get('sw') as Weight) || '250';
+      const g = (fd.get('sg') as Grind) || 'whole';
+      const f = Number(fd.get('sf') || 2) as Freq;
+      return { pid, w, g, f };
+    };
+    const updatePlan = () => {
+      const s = subState();
+      const p = productById(s.pid);
+      if (!p) return;
+      const price = unitPrice(p, s.w, false, s.f);
+      const reg = unitPrice(p, s.w, false, 0);
+      setText('[data-bn-plan-name]', pName(s.pid));
+      setText('[data-bn-plan-w]', N.weights[s.w]);
+      setText('[data-bn-plan-g]', N.grinds[s.g]);
+      setText('[data-bn-plan-f]', N.freq[s.f]);
+      setText('[data-bn-plan-first]', fill(B.first, { date: fDay.format(dayDate(globalNext + 1)) }));
+      setText('[data-bn-plan-reg]', fill(B.regular, { amount: fmt(reg) }));
+      setText('[data-bn-plan-price]', fmt(price));
+      const perMonth = Math.round((price * (52 / 12 / s.f)) / 50) * 50;
+      setText('[data-bn-plan-month]', fill(B.perMonth, { amount: fmt(perMonth) }));
+    };
+    builder?.addEventListener('change', updatePlan);
+    builder?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const s = subState();
+      addLine({ pid: s.pid, w: s.w, g: s.g, c: false, f: s.f, q: 1 });
+      say(fill(P.added, { item: `${pName(s.pid)} · ${N.freq[s.f]}` }));
+      bump();
+      openDrawer();
+    });
+    updatePlan();
+
+    /* ================= home: brew tabs ================= */
+    const tabs = $$<HTMLButtonElement>('[data-bn-tab]');
+    const selectTab = (tab: HTMLButtonElement, focus: boolean) => {
+      tabs.forEach((x) => {
+        const on = x === tab;
+        x.setAttribute('aria-selected', String(on));
+        x.tabIndex = on ? 0 : -1;
+        const panelEl = document.getElementById(x.getAttribute('aria-controls') || '');
+        if (panelEl) panelEl.hidden = !on;
+        if (on && panelEl && !reduce) gsap.fromTo(panelEl, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out', clearProps: 'transform,opacity' });
+      });
+      if (focus) tab.focus();
+    };
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => selectTab(tab, false));
+      tab.addEventListener('keydown', (e) => {
+        const fwd = isAr ? 'ArrowLeft' : 'ArrowRight';
+        const back = isAr ? 'ArrowRight' : 'ArrowLeft';
+        let j = -1;
+        if (e.key === fwd) j = (i + 1) % tabs.length;
+        else if (e.key === back) j = (i - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') j = 0;
+        else if (e.key === 'End') j = tabs.length - 1;
+        if (j < 0) return;
+        e.preventDefault();
+        selectTab(tabs[j], true);
+      });
+    });
+
+    /* ================= story: roast stages + open now ================= */
+    const stageBtns = $$<HTMLButtonElement>('[data-bn-stage]');
+    const setStage = (i: number) => {
+      stageBtns.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.bnStage) === i)));
+      $$('[data-bn-band]').forEach((r) => r.classList.toggle('is-on', Number(r.dataset.bnBand) === i));
+      setText('[data-bn-stage-desc]', ST.stages[i].b);
+    };
+    stageBtns.forEach((b) => b.addEventListener('click', () => setStage(Number(b.dataset.bnStage))));
+    setStage(0);
+
+    const updateOpen = () => {
+      const openH = (dow: number) => (dow === 5 ? 14 : 8);
+      const closeH = 20;
+      const isOpenNow = now.h >= openH(now.dow) && now.h < closeH;
+      const box = $('[data-bn-open]');
+      if (box) box.classList.toggle('is-open', isOpenNow);
+      setText('[data-bn-open-l]', isOpenNow ? ST.openNow : ST.closedNow);
+      let sub = '';
+      if (isOpenNow) sub = fill(ST.closesAt, { time: `${closeH}:00` });
+      else if (now.h < openH(now.dow)) sub = fill(ST.opensAt, { time: `${openH(now.dow)}:00` });
+      else sub = fill(ST.opensAt, { time: `${N.days[dowAt(1)]} ${openH(dowAt(1))}:00` });
+      setText('[data-bn-open-s]', ` · ${sub}`);
+    };
+    updateOpen();
+
+    /* ================= checkout ================= */
+    const co = $<HTMLFormElement>('[data-bn-co]');
+    const DETAILS_KEY = 'bunn:details';
+    let orderDone = '';
+    const field = <T extends HTMLElement = HTMLInputElement>(name: string) => (co?.elements.namedItem(name) as T | null) ?? null;
+    const radioVal = (name: string) => (co ? String(new FormData(co).get(name) ?? '') : '');
+    const method = () => (radioVal('method') === 'pickup' ? 'pickup' : 'delivery');
+    const zone = () => (field<HTMLSelectElement>('zone')?.value || '') as ZoneId | '';
+    const deliveryFee = (sub: number): number | null => {
+      if (method() === 'pickup') return 0;
+      const z = zone();
+      if (!z) return null;
+      return sub >= FREE_DELIVERY ? 0 : zoneFee[z];
+    };
+
+    function renderSummary() {
+      const list = $('[data-bn-sum-list]');
+      if (!list) return;
+      const { sub, save, disc, net } = totals();
+      list.replaceChildren(
+        ...cart.map((l) => {
+          const li = el('li', 'bn-sumline');
+          const q = el('span', 'bn-sumline__q', `${l.q}×`);
+          const main = el('div', 'bn-sumline__main');
+          main.append(el('b', '', pName(l.pid)), el('small', '', `${metaOf(l)}${l.f ? ` · ${N.freq[l.f]}` : ''}`));
+          const pr = el('span', 'bn-sumline__p', fmt(unitOf(l) * l.q));
+          li.append(swatch(l.pid), q, main, pr);
+          return li;
+        })
+      );
+      setText('[data-bn-sum-sub]', fmt(sub));
+      const saveRow = $('[data-bn-sum-saverow]');
+      if (saveRow) saveRow.hidden = save <= 0;
+      setText('[data-bn-sum-save]', `−${fmt(save)}`);
+      const fee = deliveryFee(net);
+      setText('[data-bn-sum-dl]', method() === 'pickup' ? CO.pickupFee : CO.deliveryFee);
+      setText('[data-bn-sum-del]', fee === null ? CO.chooseZone : fee === 0 ? CO.free : fmt(fee));
+      setText('[data-bn-sum-total]', fmt(net + (fee ?? 0)));
+      setText('[data-bn-sum-roast]', fill(CO.pv.roast, { date: fDay.format(dayDate(globalNext)) }));
+      const meter = $('[data-bn-sum-meter]');
+      if (meter) meter.hidden = method() === 'pickup';
+    }
+
+    const renderCheckoutState = () => {
+      const empty = $('[data-bn-co-empty]');
+      const done = $('[data-bn-co-done]');
+      if (orderDone && cart.length === 0) {
+        if (empty) empty.hidden = true;
+        if (done) done.hidden = false;
+        if (co) co.hidden = true;
+        return;
+      }
+      orderDone = '';
+      if (done) done.hidden = true;
+      if (empty) empty.hidden = cart.length > 0;
+      if (co) co.hidden = cart.length === 0;
+      renderSummary();
+    };
+
+    const syncMethod = () => {
+      const pick = method() === 'pickup';
+      const d = $('[data-bn-deliv]');
+      const p = $('[data-bn-pick]');
+      if (d) d.hidden = pick;
+      if (p) p.hidden = !pick;
+      renderSummary();
+    };
+    const syncZone = () => {
+      const z = zone();
+      const note = $('[data-bn-zone-note]');
+      if (note) note.textContent = z ? `${t.zones[z].a} · ${zoneSameDay[z] ? CO.sameDay : CO.nextDay}` : '';
+      renderSummary();
+    };
+    const syncPay = () => {
+      const pay = radioVal('pay') as Pay;
+      $$('[data-bn-paybox]').forEach((b) => (b.hidden = b.dataset.bnPaybox !== pay));
+    };
+    co?.addEventListener('change', (e) => {
+      const n = (e.target as HTMLInputElement).name;
+      if (n === 'method') syncMethod();
+      if (n === 'zone') syncZone();
+      if (n === 'pay') syncPay();
+    });
+    // light input masks for the demo card fields
+    field('card')?.addEventListener('input', (e) => {
+      const i = e.target as HTMLInputElement;
+      i.value = i.value.replace(/\D/g, '').slice(0, 16).replace(/(\d{4})(?=\d)/g, '$1 ');
+    });
+    field('exp')?.addEventListener('input', (e) => {
+      const i = e.target as HTMLInputElement;
+      const d = i.value.replace(/\D/g, '').slice(0, 4);
+      i.value = d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
+    });
+    field('cvc')?.addEventListener('input', (e) => {
+      const i = e.target as HTMLInputElement;
+      i.value = i.value.replace(/\D/g, '').slice(0, 3);
+    });
+
+    // prefill saved details
+    type Details = { name?: string; phone?: string; email?: string; zone?: string; area?: string; building?: string };
+    const saved = store.get<Details>(DETAILS_KEY);
+    if (saved && co) {
+      (['name', 'phone', 'email', 'area', 'building'] as const).forEach((k) => {
+        const f = field(k);
+        if (f && typeof saved[k] === 'string') f.value = saved[k] as string;
+      });
+      const z = field<HTMLSelectElement>('zone');
+      if (z && saved.zone && (Object.keys(zoneFee) as string[]).includes(saved.zone)) z.value = saved.zone;
+    }
+    syncMethod();
+    syncZone();
+    syncPay();
+
+    const setErr = (k: string, msg: string) => {
+      const e = $(`[data-bn-e="${k}"]`);
+      const f = field<HTMLInputElement>(k);
+      if (e) {
+        e.textContent = msg;
+        e.hidden = !msg;
+      }
+      if (f) {
+        if (msg) f.setAttribute('aria-invalid', 'true');
+        else f.removeAttribute('aria-invalid');
+      }
+    };
+    const phoneOk = (v: string) => /^(?:9627|07)[789]\d{7}$/.test(v.replace(/[^\d]/g, '').replace(/^00/, ''));
+
+    co?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!co || !cart.length) return;
+      const val = (k: string) => (field<HTMLInputElement>(k)?.value || '').trim();
+      const errs: [string, string][] = [];
+      if (!val('name')) errs.push(['name', CO.errors.name]);
+      if (!phoneOk(val('phone'))) errs.push(['phone', CO.errors.phone]);
+      const pick = method() === 'pickup';
+      if (!pick) {
+        if (!zone()) errs.push(['zone', CO.errors.zone]);
+        if (!val('area')) errs.push(['area', CO.errors.area]);
+        if (!val('building')) errs.push(['building', CO.errors.building]);
+      }
+      const pay = radioVal('pay') as Pay;
+      if (pay === 'card') {
+        if (val('card').replace(/\D/g, '').length !== 16) errs.push(['card', CO.errors.card]);
+        if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(val('exp'))) errs.push(['exp', CO.errors.exp]);
+        if (!/^\d{3}$/.test(val('cvc'))) errs.push(['cvc', CO.errors.cvc]);
+      }
+      ['name', 'phone', 'zone', 'area', 'building', 'card', 'exp', 'cvc'].forEach((k) => setErr(k, errs.find((x) => x[0] === k)?.[1] ?? ''));
+      const sum = $('[data-bn-errsum]');
+      if (errs.length) {
+        if (sum) {
+          sum.textContent = `${CO.errors.summary} (${errs.length})`;
+          sum.hidden = false;
+        }
+        field<HTMLElement>(errs[0][0])?.focus();
+        return;
+      }
+      if (sum) sum.hidden = true;
+
+      const { sub, disc, net } = totals();
+      const fee = deliveryFee(net) ?? 0;
+      const no = `BN-${String(now.m).padStart(2, '0')}${String(now.d).padStart(2, '0')}-${Math.floor(100 + Math.random() * 900)}`;
+      const z = zone();
+      const pv = CO.pv;
+      const lines = [
+        `${pv.order} ${no} · ${fDay.format(dayDate(0))}`,
+        `${pv.customer}: ${val('name')} · ${val('phone')}`,
+        '',
+        `${pv.items}:`,
+        ...cart.map((l) => `• ${l.q} × ${pName(l.pid)} — ${metaOf(l)}${l.f ? ` · ${N.freq[l.f]}` : ''} — ${fmt(unitOf(l) * l.q)}`),
+        '',
+        pick
+          ? pv.pickup
+          : `${pv.deliverTo}: ${z ? t.zones[z].n : ''} — ${val('area')}${sep}${val('building')}${val('notes') ? ` (${val('notes')})` : ''}`,
+        pick ? '' : `${pv.slot}: ${CO.slots[Number(radioVal('slot') || 0)]}`,
+        `${pv.payment}: ${CO.pay[pay].t}${pay === 'cliq' ? ` → ${CLIQ}` : ''}${pay === 'card' ? ` •••• ${val('card').replace(/\D/g, '').slice(-4)}` : ''}`,
+        '',
+        `${pv.subtotal}: ${fmt(sub)}`,
+        ...(disc ? [`${C.promoRow}: −${fmt(disc)}`] : []),
+        `${pv.delivery}: ${fee === 0 ? CO.free : fmt(fee)}`,
+        `${pv.total}: ${fmt(net + fee)}`,
+        fill(pv.roast, { date: fDay.format(dayDate(globalNext)) }),
+      ].filter((x, i, a) => !(x === '' && a[i - 1] === ''));
+
+      if (field<HTMLInputElement>('remember')?.checked) {
+        store.set(DETAILS_KEY, { name: val('name'), phone: val('phone'), email: val('email'), zone: z, area: val('area'), building: val('building') });
+      } else store.del(DETAILS_KEY);
+      store.set('bunn:lastOrder', { no, total: net + fee, at: Date.now() });
+
+      orderDone = no;
+      cart = [];
+      saveCart();
+      promo = null;
+      store.del(PROMO_KEY);
+      renderCart();
+      ['card', 'exp', 'cvc'].forEach((k) => {
+        const f = field(k);
+        if (f) f.value = '';
+      });
+      renderCheckoutState();
+      setText('[data-bn-done-t]', fill(CO.doneTitle, { no }));
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      $<HTMLElement>('[data-bn-done-t]')?.focus({ preventScroll: true });
+      notice(fill(CO.noticeTitle, { no }), CO.noticeBody, lines.join('\n'));
+    });
+
+    /* ================= small buttons → demo notices ================= */
+    root.addEventListener('click', (e) => {
+      const target = e.target as Element;
+      const wa = target.closest<HTMLElement>('[data-bn-wa]');
+      if (wa) {
+        const bm = (cur && current === 'product' ? grindBrew(cur, buyState().g) : ([...fsel.brew][0] as Brew | undefined)) ?? 'filter';
+        notice(t.notices.whatsappTitle, t.notices.whatsappBody, `→ ${PHONE}\n\n${fill(t.notices.waMsg, { method: N.brews[bm] })}`);
+        return;
+      }
+      if (target.closest('[data-bn-directions]')) {
+        notice(t.notices.directionsTitle, t.notices.directionsBody, ST.address.join('\n'));
+        return;
+      }
+      const soc = target.closest<HTMLElement>('[data-bn-social]');
+      if (soc) notice(`${t.notices.socialTitle}: ${soc.dataset.bnSocial}`, t.notices.socialBody, soc.textContent === t.footer.socials[1] ? PHONE : '@bunn.roasters');
+    });
+    const news = $<HTMLFormElement>('[data-bn-news]');
+    news?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = news.querySelector<HTMLInputElement>('input[type="email"]');
+      const msg = $('[data-bn-news-msg]');
+      const v = (input?.value || '').trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) {
+        if (msg) msg.textContent = t.footer.newsErr;
+        input?.setAttribute('aria-invalid', 'true');
+        input?.focus();
+        return;
+      }
+      input?.removeAttribute('aria-invalid');
+      if (msg) msg.textContent = t.footer.newsOk;
+      if (input) input.value = '';
+      notice(t.notices.newsTitle, t.notices.newsBody, v);
+    });
+    const ws = $<HTMLFormElement>('[data-bn-wholesale]');
+    ws?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(ws);
+      const biz = String(fd.get('biz') || '').trim();
+      const err = $('[data-bn-ws-err]');
+      const input = ws.querySelector<HTMLInputElement>('input[name="biz"]');
+      if (!biz) {
+        if (err) err.hidden = false;
+        input?.setAttribute('aria-invalid', 'true');
+        input?.focus();
+        return;
+      }
+      if (err) err.hidden = true;
+      input?.removeAttribute('aria-invalid');
+      notice(t.notices.wholesaleTitle, t.notices.wholesaleBody, `${ST.wholesaleName}: ${biz}\n${ST.wholesaleKg}: ${fd.get('kg')}\n\n${ST.wholesaleBtn} · ${t.brand.name} ${t.brand.sub}`);
+      ws.reset();
+    });
+
+    /* ================= router ================= */
+    const views = $$('[data-view]');
+    const routes = views.map((v) => v.dataset.view as string);
+    const baseTitle = document.title;
+    let currentKey = '';
+    const parse = () => {
+      const h = location.hash;
+      if (h === '' || h === '#' || h === '#/') return { view: 'home', params: new URLSearchParams() };
+      if (!h.startsWith('#/')) return null;
+      const [path, qs] = h.slice(2).split('?');
+      const params = new URLSearchParams(qs || '');
+      if (path === '') return { view: 'home', params };
+      return { view: routes.includes(path) ? path : 'notfound', params };
+    };
+    const enter = (view: HTMLElement, first: boolean) => {
+      if (reduce) return;
+      if (view.dataset.view === 'home') {
+        gsap.fromTo($$('[data-hl]', view), { yPercent: 105 }, { yPercent: 0, duration: 0.95, ease: 'power4.out', stagger: 0.12, delay: first ? 0.1 : 0, clearProps: 'transform' });
+        gsap.fromTo($$('[data-hb]', view), { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 1, ease: 'power3.out', stagger: 0.12, delay: 0.15, clearProps: 'transform,opacity' });
+        const stamp = $('[data-bn-stamp]', view);
+        if (stamp) gsap.fromTo(stamp, { scale: 1.6, rotate: -40, opacity: 0 }, { scale: 1, rotate: -12, opacity: 1, duration: 0.6, ease: 'back.out(2.2)', delay: 0.75, clearProps: 'transform,opacity' });
+      }
+      if (view.dataset.view === 'product') {
+        const art = $('[data-bn-pd-art]', view);
+        if (art) gsap.fromTo(art, { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'power3.out', clearProps: 'transform,opacity' });
+        const bag = $('[data-bn-pd-bag]:not([hidden]) > *', view);
+        if (bag) gsap.fromTo(bag, { y: 40, rotate: -6 }, { y: 0, rotate: 0, duration: 0.8, ease: 'back.out(1.6)', clearProps: 'transform' });
+      }
+      gsap.fromTo($$('[data-rv]', view), { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: 'power3.out', stagger: 0.06, delay: 0.05, clearProps: 'transform,opacity' });
+    };
+    const route = (first: boolean) => {
+      const r = parse();
+      if (!r) return;
+      setMenu(false);
+      if (isOpen()) closeDrawer(false);
+      if (r.view === 'product') {
+        const p = productById(r.params.get('id') || '');
+        if (!p || p.id === ('roaster' as string)) {
+          location.replace('#/shop');
+          say(P.notFound);
+          return;
+        }
+        showProduct(p);
+      } else document.title = baseTitle;
+      const key = `${r.view}?${r.view === 'product' ? r.params.get('id') : ''}`;
+      const changed = key !== currentKey;
+      current = r.view;
+      currentKey = key;
+      views.forEach((v) => (v.hidden = v.dataset.view !== r.view));
+      const navId = r.view === 'product' ? 'shop' : r.view;
+      $$('[data-bn-nav]').forEach((a) => {
+        if (a.dataset.bnNav === navId) a.setAttribute('aria-current', 'page');
+        else a.removeAttribute('aria-current');
+      });
+      if (r.view === 'shop') {
+        let preset = false;
+        (['origin', 'roast', 'brew'] as FKey[]).forEach((k) => {
+          const v = r.params.get(k);
+          if (v) {
+            if (!preset) {
+              fsel.origin.clear();
+              fsel.roast.clear();
+              fsel.brew.clear();
+              preset = true;
+            }
+            fsel[k].add(v);
+          }
+        });
+        if (preset) {
+          syncInputs();
+          applyShop(false);
+        }
+      }
+      if (r.view === 'checkout') renderCheckoutState();
+      const sec = r.params.get('s');
+      const view = views.find((v) => v.dataset.view === r.view);
+      if (sec) {
+        const target = $(`[data-bn-sec="${CSS.escape(sec)}"]`);
+        requestAnimationFrame(() => {
+          target?.scrollIntoView({ behavior: reduce || first ? 'auto' : 'smooth', block: 'start' });
+          target?.querySelector<HTMLElement>('details')?.setAttribute('open', '');
+        });
+      } else if (!first && changed) window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      if (view && (changed || first)) {
+        enter(view, first);
+        if (!first && !sec) view.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
+      }
+    };
+
+    const brewEl = root.querySelector<HTMLElement>('[data-bn-brew]');
+    if (brewEl) initBrewCalc(brewEl, lang);
+
+    renderCart();
+    window.addEventListener('hashchange', () => route(false));
+    route(true);
+  }
+</script>
+
+<style is:global>
+/* zero-specificity resets (global so Astro scoping cannot raise their weight) */
+  :where(.bn h1, .bn h2, .bn h3, .bn h4, .bn p, .bn ul, .bn ol, .bn dl, .bn dd, .bn figure, .bn blockquote, .bn fieldset) { margin: 0; }
+  :where(.bn ul, .bn ol) { padding: 0; list-style: none; }
+  :where(.bn fieldset) { padding: 0; border: 0; min-width: 0; }
+  :where(.bn legend) { padding: 0; }
+  :where(.bn a) { color: inherit; text-decoration: none; }
+  :where(.bn button, .bn input, .bn select, .bn textarea) { font: inherit; color: inherit; }
+  :where(.bn button) { cursor: pointer; }
+  :where(.bn img, .bn svg) { display: block; }
+</style>
+<style is:global>
+  /* ===== BUNN ROASTERS — every selector is scoped under .bn / bn- so nothing leaks into other demos ===== */
+  body:has(.bn) { margin: 0; background: #e7d6b8; }
+  body:has(.bn.is-locked) { overflow: hidden; }
+
+  .bn {
+    --kraft: #e7d6b8;
+    --kraft-2: #dcc7a2;
+    --kraft-3: #cdb48a;
+    --paper: #f6eddc;
+    --paper-2: #fbf6ec;
+    --esp: #2a1810;
+    --esp-2: #3d2619;
+    --esp-3: #5a3a28;
+    --mute: #6b5444;
+    --line: rgba(42, 24, 16, 0.16);
+    --line-2: rgba(42, 24, 16, 0.34);
+    --orange: #d9531e;
+    --orange-2: #b8441a;
+    --green: #5f7134;
+    --green-2: #e3e6c8;
+    --red: #b3261e;
+    --gutter: clamp(16px, 4.5vw, 56px);
+    --head-h: 72px;
+    --r: 6px;
+    --fd: 'Young Serif', 'El Messiri', Georgia, 'Times New Roman', serif;
+    --fdw: 400;
+    --fb: 'Work Sans', 'Almarai', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --fm: 'Courier Prime', 'Almarai', ui-monospace, 'Courier New', monospace;
+    --dx: 1;
+    --lh-d: 1.04;
+    position: relative;
+    min-height: 100vh;
+    background-color: var(--kraft);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .17 0 0 0 0 .1 0 0 0 0 .05 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    color: var(--esp);
+    font-family: var(--fb);
+    font-size: 16px;
+    line-height: 1.6;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .bn:lang(ar) {
+    --fd: 'El Messiri', 'Almarai', serif;
+    --fdw: 700;
+    --fb: 'Almarai', system-ui, sans-serif;
+    --lh-d: 1.3;
+    line-height: 1.8;
+  }
+  [dir='rtl'] .bn { --dx: -1; }
+  /* letter-spacing breaks Arabic joining */
+  .bn :lang(ar) { letter-spacing: 0 !important; }
+
+  .bn *, .bn *::before, .bn *::after { box-sizing: border-box; }
+  .bn [hidden] { display: none !important; }
+  .bn :focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; border-radius: 3px; }
+  .bn [tabindex='-1']:focus { outline: none; }
+  .bn ::selection { background: var(--orange); color: var(--paper); }
+
+  .bn-sr {
+    position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .bn-skip {
+    position: absolute; z-index: 200; inset-inline-start: 12px; top: -60px;
+    padding: 12px 18px; background: var(--esp); color: var(--paper); font-weight: 700; border-radius: var(--r);
+  }
+  .bn-skip:focus { top: 12px; }
+  .bn-wrap { width: min(1280px, 100% - 2 * var(--gutter)); margin-inline: auto; }
+  .bn-ico { flex: none; }
+  .bn [data-bn-sec] { scroll-margin-top: calc(var(--head-h) + 50px); }
+  .bn-flip { transform: scaleX(var(--dx)); transition: transform 0.25s ease; }
+
+  /* ---------- type ---------- */
+  .bn-kicker {
+    display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    font-family: var(--fm); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--orange-2);
+  }
+  .bn-kicker::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px rgba(217, 83, 30, 0.18); }
+  .bn:lang(ar) .bn-kicker { font-family: var(--fb); font-size: 14px; text-transform: none; }
+  .bn-kicker--light { color: #f0a274; }
+  .bn-h2 {
+    font-family: var(--fd); font-weight: var(--fdw);
+    font-size: clamp(1.9rem, 4.2vw, 3.3rem); line-height: var(--lh-d); letter-spacing: -0.01em;
+    margin-top: 12px; text-wrap: balance;
+  }
+  .bn-h2--sm { font-size: clamp(1.55rem, 3vw, 2.3rem); margin-top: 0; }
+  .bn-ptitle {
+    font-family: var(--fd); font-weight: var(--fdw);
+    font-size: clamp(2.5rem, 7vw, 5.6rem); line-height: var(--lh-d); letter-spacing: -0.02em;
+    margin-top: 14px; max-width: 16ch; text-wrap: balance;
+  }
+  .bn:lang(ar) .bn-ptitle { font-size: clamp(2.2rem, 6vw, 4.6rem); }
+  .bn-lede { margin-top: 18px; max-width: 60ch; color: var(--mute); font-size: clamp(1.02rem, 1.3vw, 1.15rem); }
+  .bn-mini-h { font-family: var(--fm); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); }
+  .bn:lang(ar) .bn-mini-h { font-family: var(--fb); font-size: 14.5px; text-transform: none; }
+  .bn-hint { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; font-size: 13.5px; color: var(--mute); }
+  .bn-hint .bn-ico { margin-top: 3px; }
+
+  /* ---------- buttons & links ---------- */
+  .bn-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    min-height: 48px; padding: 0 22px; border: 1.5px solid transparent; border-radius: 999px;
+    font-family: var(--fb); font-size: 15px; font-weight: 600; line-height: 1.15; text-align: center;
+    cursor: pointer; text-decoration: none;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+  }
+  .bn-btn:active { transform: translateY(1px); }
+  .bn-btn:hover .bn-flip, .bn-link:hover .bn-flip { transform: scaleX(var(--dx)) translateX(3px); }
+  .bn-btn--lg { min-height: 56px; padding: 0 28px; font-size: 16px; }
+  .bn-btn--sm { min-height: 40px; padding: 0 16px; font-size: 14px; }
+  .bn-btn--block { width: 100%; }
+  .bn-btn--orange { background: var(--orange-2); color: #fff8ef; box-shadow: 0 6px 0 -1px #8f3413; }
+  .bn-btn--orange:hover { background: #9e3815; }
+  .bn-btn--orange:active { box-shadow: 0 3px 0 -1px #8f3413; transform: translateY(3px); }
+  .bn-btn--dark { background: var(--esp); color: var(--paper); }
+  .bn-btn--dark:hover { background: var(--esp-3); }
+  .bn-btn--line { border-color: var(--line-2); background: transparent; color: var(--esp); }
+  .bn-btn--line:hover { border-color: var(--esp); background: rgba(42, 24, 16, 0.05); }
+  .bn-btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+  .bn-link {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 44px;
+    font-weight: 600; color: var(--esp); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 5px;
+    text-decoration-color: var(--orange);
+  }
+  .bn-link:hover { color: var(--orange-2); }
+  .bn-textbtn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 2px; border: 0; background: none;
+    font-weight: 600; font-size: 14px; color: inherit; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--orange);
+  }
+  .bn-textbtn:hover { color: var(--orange-2); }
+  .bn-iconbtn {
+    display: grid; place-items: center; width: 44px; height: 44px; border: 1.5px solid var(--line); border-radius: 50%; background: transparent;
+  }
+  .bn-iconbtn:hover { border-color: var(--esp); }
+
+  /* ---------- header ---------- */
+  .bn-head { position: sticky; top: 0; z-index: 50; }
+  .bn-strip {
+    display: flex; align-items: center; justify-content: center; gap: 8px; padding: 7px var(--gutter);
+    background: var(--esp); color: var(--kraft); font-size: 13px; text-align: center;
+  }
+  .bn-strip .bn-ico { color: #f0a274; }
+  .bn-head__in {
+    display: flex; align-items: center; gap: 24px; height: var(--head-h); padding-inline: var(--gutter);
+    background: rgba(231, 214, 184, 0.92); backdrop-filter: blur(10px);
+    border-bottom: 3px double var(--line-2);
+    transition: box-shadow 0.25s ease;
+  }
+  .bn-head.is-scrolled .bn-head__in { box-shadow: 0 10px 30px -18px rgba(42, 24, 16, 0.5); }
+  .bn-logo { display: inline-flex; align-items: center; gap: 10px; flex: none; }
+  .bn-nav { margin-inline: auto; }
+  .bn-nav ul { display: flex; gap: 4px; }
+  .bn-nav a {
+    position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px;
+    font-weight: 500; font-size: 15px; border-radius: 999px; transition: background-color 0.2s ease;
+  }
+  .bn-nav a:hover { background: rgba(42, 24, 16, 0.07); }
+  .bn-nav a[aria-current='page'] { background: var(--esp); color: var(--paper); }
+  .bn-head__end { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+  .bn-cartbtn {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 8px 0 16px;
+    border: 1.5px solid var(--esp); border-radius: 999px; background: var(--paper); font-weight: 600; font-size: 15px;
+    transition: background-color 0.2s ease;
+  }
+  [dir='rtl'] .bn-cartbtn { padding: 0 16px 0 8px; }
+  .bn-cartbtn:hover { background: var(--paper-2); }
+  .bn-cartbtn__n {
+    display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 999px;
+    background: var(--orange); color: #fff; font-family: var(--fm); font-weight: 700; font-size: 14px;
+  }
+  .bn-cartbtn__n.is-empty { background: var(--kraft-2); color: var(--mute); }
+  .bn-burger { display: none; width: 46px; height: 46px; border: 1.5px solid var(--esp); border-radius: 50%; background: transparent; place-items: center; }
+  .bn-burger__lines { display: grid; gap: 4px; width: 18px; }
+  .bn-burger__lines i { display: block; height: 2px; background: currentColor; border-radius: 2px; transition: transform 0.25s ease, opacity 0.2s ease; }
+  .bn.is-menu .bn-burger__lines i:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+  .bn.is-menu .bn-burger__lines i:nth-child(2) { opacity: 0; }
+  .bn.is-menu .bn-burger__lines i:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+  .bn-menu {
+    position: absolute; inset-inline: 0; top: 100%; padding: 12px var(--gutter) 24px;
+    background: var(--paper); border-bottom: 3px double var(--line-2); box-shadow: 0 30px 40px -30px rgba(42, 24, 16, 0.5);
+    max-height: calc(100vh - 120px); overflow: auto;
+  }
+  .bn-menu ol { display: grid; }
+  .bn-menu a { display: flex; align-items: baseline; gap: 16px; padding: 14px 0; border-bottom: 1px dashed var(--line-2); font-family: var(--fd); font-weight: var(--fdw); font-size: 26px; }
+  .bn-menu a[aria-current='page'] { color: var(--orange-2); }
+  .bn-menu__n { font-family: var(--fm); font-size: 12px; color: var(--mute); min-width: 52px; }
+  .bn-menu__foot { display: flex; align-items: center; gap: 8px; margin-top: 18px; color: var(--mute); }
+
+  @media (max-width: 959px) {
+    .bn-nav { display: none; }
+    .bn-burger { display: grid; }
+  }
+  @media (max-width: 520px) {
+    .bn { --head-h: 64px; }
+    .bn-strip { font-size: 12px; padding-block: 6px; }
+    .bn-strip .bn-ico { display: none; }
+    .bn-cartbtn__l { display: none; }
+    .bn-cartbtn { padding: 0 6px 0 12px; }
+    [dir='rtl'] .bn-cartbtn { padding: 0 12px 0 6px; }
+    .bn-head__in { gap: 12px; }
+  }
+
+  /* ---------- hero ---------- */
+  .bn-hero { position: relative; padding-block: clamp(36px, 6vw, 80px) clamp(30px, 5vw, 60px); }
+  .bn-hero__in { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr); gap: clamp(24px, 4vw, 64px); align-items: center; }
+  .bn-hero__title {
+    margin-top: 18px; font-family: var(--fd); font-weight: var(--fdw);
+    font-size: clamp(2.7rem, 6.6vw, 5.8rem); line-height: 1.02; letter-spacing: -0.025em;
+  }
+  .bn:lang(ar) .bn-hero__title { font-size: clamp(2.4rem, 5.8vw, 4.9rem); line-height: 1.3; }
+  .bn-hero__l { display: block; overflow: hidden; padding-bottom: 0.06em; }
+  .bn-hero__l > span { display: inline-block; }
+  .bn-hero__l--em { color: var(--orange-2); font-style: italic; }
+  .bn:lang(ar) .bn-hero__l--em { font-style: normal; }
+  .bn-hero__sub { margin-top: 22px; max-width: 52ch; font-size: clamp(1.03rem, 1.35vw, 1.17rem); color: var(--esp-3); }
+  .bn-hero__ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+  .bn-next {
+    display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 28px; padding: 10px 16px;
+    border: 1.5px dashed var(--line-2); border-radius: var(--r); background: rgba(246, 237, 220, 0.6); font-size: 14px;
+  }
+  .bn-next__dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(95, 113, 52, 0.6); }
+  .bn.is-motion .bn-next__dot { animation: bn-pulse 2s infinite; }
+  @keyframes bn-pulse { 70% { box-shadow: 0 0 0 9px rgba(95, 113, 52, 0); } 100% { box-shadow: 0 0 0 0 rgba(95, 113, 52, 0); } }
+  .bn-next__k { font-family: var(--fm); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 12.5px; }
+  .bn:lang(ar) .bn-next__k { font-family: var(--fb); font-size: 13.5px; }
+  .bn-next b { font-family: var(--fm); font-size: 15px; }
+  .bn-next__s { color: var(--mute); }
+
+  .bn-hero__art { position: relative; aspect-ratio: 1 / 0.95; max-width: 560px; width: 100%; margin-inline: auto; }
+  .bn-hero__photo {
+    position: absolute; z-index: 0; top: 2%; inset-inline-end: 0; width: 66%; aspect-ratio: 4 / 5;
+    border-radius: 18px; overflow: hidden; box-shadow: 0 22px 40px rgba(42, 24, 16, 0.28); transform: rotate(2deg);
+  }
+  .bn-hero__photo .dp { border-radius: inherit; }
+  .bn-hero__sun {
+    position: absolute; inset: 6% 8% 14%; border-radius: 50%;
+    background: radial-gradient(circle at 50% 45%, #f0a274 0 30%, transparent 31%), repeating-radial-gradient(circle at 50% 45%, transparent 0 18px, rgba(217, 83, 30, 0.14) 18px 19px);
+  }
+  .bn-hero__bag { position: absolute; width: 40%; filter: drop-shadow(0 18px 18px rgba(42, 24, 16, 0.22)); }
+  .bn-hero__bag--a { inset-inline-start: 6%; top: 12%; transform: rotate(-9deg); }
+  .bn-hero__bag--c { inset-inline-end: 4%; top: 14%; transform: rotate(8deg); }
+  .bn-hero__bag--b { inset-inline-start: 30%; top: 22%; width: 44%; z-index: 2; }
+  .bn-stamp {
+    position: absolute; z-index: 3; inset-inline-end: 0; bottom: 6%; width: clamp(110px, 26%, 150px); aspect-ratio: 1;
+    color: var(--orange-2); transform: rotate(-12deg); mix-blend-mode: multiply;
+  }
+  .bn-stamp svg { width: 100%; height: 100%; }
+  .bn-stamp__ring { font-family: 'Courier Prime', monospace; font-size: 11.5px; font-weight: 700; letter-spacing: 2.6px; fill: currentColor; }
+  .bn-stamp__in { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.1; }
+  .bn-stamp__in small { font-family: var(--fm); font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+  .bn:lang(ar) .bn-stamp__in small { font-family: var(--fb); font-size: 12px; }
+  .bn-stamp__in b { font-family: var(--fm); font-size: 17px; margin-top: 3px; }
+  .bn-hero__beans { position: absolute; bottom: 0; inset-inline: 4%; width: 92%; height: auto; }
+  .bn.is-motion .bn-hero__bag--a { animation: bn-float 7s ease-in-out infinite; }
+  .bn.is-motion .bn-hero__bag--c { animation: bn-float 8s ease-in-out -2s infinite; }
+  @keyframes bn-float { 50% { translate: 0 -10px; } }
+
+  @media (max-width: 860px) {
+    .bn-hero__in { grid-template-columns: 1fr; }
+    .bn-hero__art { max-width: 440px; order: -1; margin-bottom: -10px; }
+  }
+
+  /* bag text (inside SVG) */
+  .bn-bag { width: 100%; height: auto; overflow: visible; }
+  .bn-bag__brand { font-family: 'Young Serif', Georgia, serif; font-size: 19px; letter-spacing: 2px; }
+  .bn-bag__tiny { font-family: 'Courier Prime', monospace; font-size: 7px; font-weight: 700; letter-spacing: 1.2px; }
+  .bn-bag__origin { font-family: var(--fd); font-weight: var(--fdw); font-size: 17px; }
+  .bn-bag__name { font-family: var(--fm); font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; }
+  .bn:lang(ar) .bn-bag__origin { font-size: 18px; }
+  .bn:lang(ar) .bn-bag__name { font-family: var(--fb); font-size: 12px; }
+  /* real-photo coffee: a rounded square card with a paper border */
+  .bn-bag--photo {
+    position: relative; aspect-ratio: 1; height: auto; overflow: hidden; border-radius: 14px;
+    border: 6px solid var(--paper); background: var(--paper); box-shadow: 0 14px 26px rgba(42, 24, 16, 0.24);
+  }
+  .bn-bag--photo .dp { border-radius: inherit; }
+  .bn-card__art.bn-card__art--photo { padding: 0; overflow: hidden; border-radius: var(--r) var(--r) 0 0; }
+  .bn-card__art.bn-card__art--photo .bn-bag--photo { border: 0; border-radius: 0; box-shadow: none; }
+  .bn-card:hover .bn-card__art--photo .bn-bag--photo { transform: scale(1.05); }
+
+  /* ---------- ticker ---------- */
+  .bn-ticker { overflow: hidden; border-block: 1.5px solid var(--esp); background: var(--paper); padding-block: 14px; }
+  .bn-ticker__track { display: flex; width: max-content; }
+  .bn.is-motion .bn-ticker__track { animation: bn-marquee 48s linear infinite; }
+  [dir='rtl'] .bn.is-motion .bn-ticker__track, .bn[data-lang='ar'].is-motion .bn-ticker__track { animation-name: bn-marquee-rtl; }
+  .bn-ticker:hover .bn-ticker__track { animation-play-state: paused; }
+  @keyframes bn-marquee { to { transform: translateX(-50%); } }
+  @keyframes bn-marquee-rtl { to { transform: translateX(50%); } }
+  .bn-ticker__set { display: flex; gap: 36px; padding-inline-end: 36px; }
+  .bn-ticker__i { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font-family: var(--fd); font-weight: var(--fdw); font-size: 22px; }
+  .bn-ticker__i i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--esp); }
+  .bn-ticker__i em { font-family: var(--fm); font-style: normal; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--mute); }
+  .bn:lang(ar) .bn-ticker__i em { font-family: var(--fb); font-size: 13px; }
+
+  /* ---------- section heads ---------- */
+  .bn-sechead { max-width: 760px; margin-bottom: clamp(26px, 4vw, 44px); }
+  .bn-sechead--row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 30px; flex-wrap: wrap; max-width: none; }
+
+  /* ---------- how ---------- */
+  .bn-how { padding-block: clamp(56px, 8vw, 110px) clamp(30px, 4vw, 50px); }
+  .bn-how__list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .bn-how__item {
+    position: relative; padding: 28px 24px 26px; background: var(--paper); border: 1.5px solid var(--esp); border-radius: var(--r);
+    box-shadow: 6px 6px 0 var(--esp);
+  }
+  [dir='rtl'] .bn-how__item { box-shadow: -6px 6px 0 var(--esp); }
+  .bn-how__no { position: absolute; top: 14px; inset-inline-end: 16px; font-family: var(--fm); font-size: 12px; font-weight: 700; color: var(--mute); }
+  .bn-how__ico { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: var(--orange); color: #fff8ef; }
+  .bn-how__item h3 { margin-top: 18px; font-family: var(--fd); font-weight: var(--fdw); font-size: 1.45rem; line-height: 1.2; }
+  .bn-how__item p { margin-top: 8px; color: var(--mute); }
+  @media (max-width: 820px) { .bn-how__list { grid-template-columns: 1fr; } }
+
+  /* ---------- product grid & card ---------- */
+  .bn-feat { padding-block: clamp(40px, 6vw, 80px); }
+  .bn-grid { display: grid; gap: clamp(14px, 2vw, 22px); }
+  .bn-grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .bn-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bn-grid--shop { grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr)); }
+  @media (max-width: 1080px) { .bn-grid--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 760px) { .bn-grid--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 520px) {
+    .bn-grid--4, .bn-grid--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .bn-grid--shop { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  }
+
+  .bn-card {
+    position: relative; display: flex; flex-direction: column; background: var(--paper); border: 1.5px solid var(--esp); border-radius: var(--r);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+  }
+  .bn-card:hover { transform: translateY(-4px); box-shadow: 0 6px 0 var(--esp); }
+  .bn-card__art {
+    position: relative; padding: 22px 18% 10px; border-bottom: 1.5px dashed var(--line-2);
+    background:
+      radial-gradient(circle at 50% 62%, color-mix(in srgb, var(--lab) 26%, transparent) 0 42%, transparent 43%),
+      var(--kraft-2);
+    border-radius: var(--r) var(--r) 0 0;
+  }
+  .bn-card__art .bn-bag { transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1.2); }
+  .bn-card:hover .bn-card__art .bn-bag { transform: rotate(-4deg) translateY(-4px); }
+  .bn-card__badge {
+    position: absolute; top: 12px; inset-inline-start: 12px; padding: 5px 9px; border-radius: 3px;
+    font-family: var(--fm); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+    background: var(--esp); color: var(--paper); transform: rotate(-3deg);
+  }
+  .bn:lang(ar) .bn-card__badge { font-family: var(--fb); font-size: 12px; }
+  .bn-card__badge.is-best { background: var(--orange-2); color: #fff; }
+  .bn-card__badge.is-limited { background: #27406b; }
+  .bn-card__badge.is-new { background: var(--green); }
+  .bn-card__body { display: flex; flex-direction: column; flex: 1; padding: 14px 16px 16px; }
+  .bn-card__stamp { font-family: var(--fm); font-size: 12px; font-weight: 700; color: var(--green); display: flex; align-items: center; gap: 6px; }
+  .bn-card__stamp::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+  .bn-card__name { margin-top: 6px; font-family: var(--fd); font-weight: var(--fdw); font-size: 1.22rem; line-height: 1.2; }
+  .bn-card__link::after { content: ''; position: absolute; inset: 0; border-radius: var(--r); }
+  .bn-card__link:focus-visible { outline: none; }
+  .bn-card:has(.bn-card__link:focus-visible) { outline: 3px solid var(--orange); outline-offset: 3px; }
+  .bn-card__region { margin-top: 4px; font-size: 13px; color: var(--mute); }
+  .bn-card__notes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+  .bn-card__notes li { padding: 2px 8px; border: 1px solid var(--line-2); border-radius: 999px; font-size: 12px; }
+  .bn-card__foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 14px; }
+  .bn-card__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; line-height: 1.2; }
+  .bn-card__price small { font-size: 12px; color: var(--mute); }
+  .bn-card__price b { font-family: var(--fm); font-size: 17px; }
+  .bn-card .bn-btn--add { position: relative; z-index: 2; margin-top: 12px; }
+  .bn-btn--add { min-height: 42px; padding: 0 14px; font-size: 14px; background: var(--esp); color: var(--paper); }
+  .bn-btn--add:hover { background: var(--orange); }
+  @media (max-width: 520px) {
+    .bn-card__art { padding: 16px 14% 8px; }
+    .bn-card__body { padding: 12px; }
+    .bn-card__name { font-size: 1.05rem; }
+    .bn-card__notes li:nth-child(n + 3) { display: none; }
+    .bn-card__foot { flex-direction: column; align-items: flex-start; }
+    .bn-btn--add { font-size: 13px; padding: 0 10px; }
+  }
+
+  .bn-beans { display: inline-flex; gap: 3px; flex: none; }
+  .bn-beans i { width: 10px; height: 14px; border-radius: 50%; border: 1.5px solid var(--esp); transform: rotate(30deg); }
+  .bn-beans i.on { background: var(--esp); }
+  .bn-beans--sm i { width: 7px; height: 10px; border-width: 1.2px; }
+
+  /* ---------- roast calendar ---------- */
+  .bn-cal { margin-top: clamp(20px, 4vw, 40px); padding-block: clamp(50px, 7vw, 96px); background: var(--paper); border-block: 1.5px solid var(--esp); }
+  .bn-cal__in { display: grid; grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.5fr); gap: clamp(26px, 4vw, 64px); align-items: start; }
+
+  /* cut-off card under the lede */
+  .bn-cal__cut { margin-top: 26px; padding: 16px 18px 18px; border: 1.5px solid var(--esp); border-radius: 10px; background: var(--paper-2); max-width: 420px; box-shadow: 0 4px 0 -1px var(--esp); }
+  .bn-cal__cut[hidden] { display: none; }
+  .bn-cal__cut-k { margin: 0; display: flex; align-items: center; gap: 8px; font-family: var(--fm); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--orange-2); }
+  .bn:lang(ar) .bn-cal__cut-k { font-family: var(--fb); letter-spacing: 0; }
+  .bn-cal__cut-k i { width: 8px; height: 8px; border-radius: 50%; background: var(--orange); }
+  .bn-cal__cut.is-live .bn-cal__cut-k i { animation: bn-pulse 1.6s ease-in-out infinite; }
+  .bn-cal__cut-v { margin: 8px 0 0; font-size: 1.05rem; line-height: 1.4; }
+  .bn-cal__cut-v b { font-family: var(--fd); font-weight: 400; font-size: 1.35em; color: var(--esp); font-variant-numeric: tabular-nums; }
+  .bn-cal__cut-bar { display: none; margin-top: 12px; height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .bn-cal__cut.is-live .bn-cal__cut-bar { display: block; }
+  .bn-cal__cut-bar span { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--orange); border-radius: inherit; }
+  @keyframes bn-pulse { 50% { box-shadow: 0 0 0 5px rgba(217, 83, 30, 0.18); } }
+
+  /* board: strip, legend, lineup */
+  .bn-cal__board { border: 1.5px solid var(--esp); border-radius: 14px; background: var(--paper-2); overflow: hidden; }
+  .bn-cal__strip { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; padding: 12px; margin: 0; list-style: none; border-bottom: 1.5px solid var(--esp); background: var(--paper); }
+  .bn-cal__d { display: flex; }
+  .bn-cal__btn {
+    position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    min-height: 84px; padding: 10px 2px 9px; border-radius: 8px; font: inherit; color: var(--mute); border: 1.5px solid transparent; background: none;
+  }
+  .bn-cal__wd { font-family: var(--fm); font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+  .bn:lang(ar) .bn-cal__wd { font-family: var(--fb); font-size: 11px; letter-spacing: 0; }
+  .bn-cal__btn b { font-family: var(--fd); font-weight: 400; font-size: 1.35rem; line-height: 1; color: var(--mute); font-variant-numeric: tabular-nums; }
+  .bn-cal__d.is-fri .bn-cal__btn { background: repeating-linear-gradient(-45deg, transparent 0 5px, rgba(42, 24, 16, 0.07) 5px 6px); }
+  .bn-cal__d.is-roast .bn-cal__btn { cursor: pointer; background: var(--kraft); border-color: rgba(42, 24, 16, 0.35); color: var(--esp); transition: background 0.2s, border-color 0.2s, transform 0.2s; }
+  .bn-cal__d.is-roast .bn-cal__btn b { color: var(--esp); }
+  .bn-cal__d.is-roast .bn-cal__btn:hover { border-color: var(--esp); transform: translateY(-2px); }
+  .bn-cal__d.is-roast .bn-cal__btn[aria-pressed='true'] { background: var(--esp); border-color: var(--esp); color: var(--paper); transform: none; }
+  .bn-cal__d.is-roast .bn-cal__btn[aria-pressed='true'] b { color: var(--paper); }
+  .bn-cal__btn:focus-visible { outline: 2.5px solid var(--orange); outline-offset: 2px; }
+  .bn-cal__d.is-today .bn-cal__wd { color: #8f3413; }
+  .bn-cal__d.is-today .bn-cal__btn::after { content: ''; position: absolute; bottom: -9px; inset-inline: 30%; height: 3px; border-radius: 3px; background: var(--orange); }
+  .bn-cal__d.is-yours .bn-cal__btn::before { content: ''; position: absolute; top: -5px; inset-inline-end: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--orange); border: 2px solid var(--paper); }
+  .bn-cal__d.is-roast .bn-cal__btn[aria-pressed='true'] .bn-cal__wd { color: var(--kraft); }
+  .bn-cal__dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-width: 34px; margin-top: auto; }
+  .bn-cal__dots i { width: 6px; height: 6px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(251, 246, 236, 0.75); }
+
+  .bn-cal__legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 10px 16px; list-style: none; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--mute); }
+  .bn-cal__legend li { display: flex; align-items: center; gap: 7px; }
+  .bn-cal__legend i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--line); background: var(--paper); }
+  .bn-cal__legend i.is-roast { background: var(--kraft); border-color: rgba(42, 24, 16, 0.35); }
+  .bn-cal__legend i.is-fri { background: repeating-linear-gradient(-45deg, transparent 0 2px, rgba(42, 24, 16, 0.25) 2px 3px), var(--paper); }
+
+  .bn-cal__panel { padding: clamp(18px, 2.4vw, 28px); }
+  .bn-cal__panel[hidden] { display: none; }
+  .bn-cal__panel.is-swap { animation: bn-cal-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  @keyframes bn-cal-in { from { opacity: 0; transform: translateY(8px); } }
+  .bn-cal__ph { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+  .bn-cal__day { margin: 0; font-family: var(--fd); font-weight: 400; font-size: clamp(1.4rem, 2.2vw, 1.8rem); line-height: 1.15; color: var(--esp); }
+  .bn-cal__meta { margin: 6px 0 0; font-size: 13.5px; color: var(--mute); }
+  .bn-cal__flag { margin: 0; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; background: var(--orange-2); color: #fff; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+  .bn-cal__flag[hidden] { display: none; }
+  .bn-cal__flag.is-now::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: bn-blink 1.2s steps(2) infinite; }
+  @keyframes bn-blink { 50% { opacity: 0.2; } }
+  .bn-cal__beans { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .bn-cal__bean {
+    position: relative; display: flex; align-items: center; gap: 12px; padding: 8px; padding-inline-start: 14px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--paper); overflow: hidden;
+    transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+  }
+  .bn-cal__bean::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 5px; background: var(--lab); }
+  .bn-cal__bean:hover { border-color: var(--esp); transform: translateY(-2px); box-shadow: 0 3px 0 -1px var(--esp); }
+  .bn-cal__bean:focus-visible { outline: 2.5px solid var(--orange); outline-offset: 2px; }
+  .bn-cal__thumb { flex: none; width: 52px; height: 52px; border-radius: 7px; overflow: hidden; background: var(--lab); }
+  .bn-cal__thumb :global(img), .bn-cal__thumb :global(picture) { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .bn-cal__bt { display: grid; gap: 2px; min-width: 0; }
+  .bn-cal__bt b { font-size: 15px; color: var(--esp); line-height: 1.2; }
+  .bn-cal__bt span { font-size: 12.5px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (prefers-reduced-motion: reduce) {
+    .bn-cal__panel.is-swap, .bn-cal__cut.is-live .bn-cal__cut-k i, .bn-cal__flag.is-now::before { animation: none; }
+    .bn-cal__bean, .bn-cal__d.is-roast .bn-cal__btn { transition: none; }
+  }
+
+  @media (max-width: 1080px) { .bn-cal__in { grid-template-columns: 1fr; } .bn-cal__cut { max-width: none; } }
+  @media (max-width: 760px) {
+    .bn-cal__strip { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 58px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding-bottom: 16px; }
+    .bn-cal__strip::-webkit-scrollbar { display: none; }
+    .bn-cal__d { scroll-snap-align: center; }
+    .bn-cal__beans { grid-template-columns: 1fr; }
+  }
+
+  /* ---------- subscription band ---------- */
+  .bn-subband {
+    position: relative; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr); gap: 30px; align-items: center;
+    margin-block: clamp(56px, 8vw, 110px) 0; padding: clamp(28px, 5vw, 60px); border-radius: 14px; overflow: hidden;
+    background: var(--esp); color: var(--kraft);
+  }
+  .bn-subband .bn-h2 { color: var(--paper); }
+  .bn-subband__bg { position: absolute; inset: 0; z-index: 0; }
+  .bn-subband__bg .dp { border-radius: 0; }
+  .bn-subband__bg::after { content: ''; position: absolute; inset: 0; background: rgba(42, 24, 16, 0.82); }
+  .bn-subband--photo > :not(.bn-subband__bg) { position: relative; z-index: 1; }
+  .bn-subband__text > p:not(.bn-kicker) { margin-top: 16px; max-width: 52ch; color: #d9c5a5; }
+  .bn-subband__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin-top: 26px; }
+  .bn-subband__cta span { font-family: var(--fm); font-size: 13px; color: #c7b08c; }
+  .bn:lang(ar) .bn-subband__cta span { font-family: var(--fb); }
+  .bn-subband__art { position: relative; aspect-ratio: 1; max-width: 300px; width: 100%; justify-self: center; }
+  .bn-subband__ring { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .bn.is-motion .bn-subband__ring { animation: bn-spin 26s linear infinite; }
+  @keyframes bn-spin { to { transform: rotate(360deg); } }
+  .bn-subband__bag { position: absolute; inset: 18% 26%; }
+  .bn-subband__off {
+    position: absolute; top: 6%; inset-inline-start: 0; display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%;
+    background: var(--orange); color: #fff; font-family: var(--fm); font-weight: 700; font-size: 20px; transform: rotate(-12deg);
+  }
+  @media (max-width: 760px) {
+    .bn-subband { grid-template-columns: 1fr; }
+    .bn-subband__art { max-width: 220px; order: -1; }
+  }
+
+  /* ---------- brew guide ---------- */
+  .bn-brew { padding-block: clamp(56px, 8vw, 110px) clamp(30px, 4vw, 50px); }
+  .bn-brew__box { border: 1.5px solid var(--esp); border-radius: var(--r); background: var(--paper); overflow: hidden; }
+  .bn-tabs { display: flex; overflow-x: auto; border-bottom: 1.5px solid var(--esp); scrollbar-width: none; }
+  .bn-tabs::-webkit-scrollbar { display: none; }
+  .bn-tab {
+    display: inline-flex; align-items: center; gap: 8px; flex: 1 0 auto; justify-content: center; min-height: 58px; padding: 0 18px;
+    border: 0; border-inline-end: 1px solid var(--line-2); background: transparent; font-weight: 600; font-size: 15px; white-space: nowrap;
+  }
+  .bn-tab:last-child { border-inline-end: 0; }
+  .bn-tab:hover { background: var(--kraft); }
+  .bn-tab[aria-selected='true'] { background: var(--esp); color: var(--paper); }
+  .bn-tp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px 40px; padding: clamp(20px, 4vw, 40px); align-items: start; }
+  .bn-tp > .bn-link { grid-column: 1 / -1; justify-self: start; }
+  .bn-recipe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .bn-recipe > div { padding: 14px; border: 1px dashed var(--line-2); border-radius: 4px; background: var(--paper-2); }
+  .bn-recipe dt { font-family: var(--fm); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--mute); }
+  .bn:lang(ar) .bn-recipe dt { font-family: var(--fb); font-size: 13px; }
+  .bn-recipe dd { font-family: var(--fd); font-size: clamp(1.6rem, 3vw, 2.2rem); line-height: 1.1; margin-top: 4px; text-align: start; }
+  [dir='rtl'] .bn-recipe dd { text-align: right; }
+  .bn-recipe--sm dd { font-size: 1.35rem; }
+  .bn-recipe--sm { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .bn-steps { counter-reset: s; display: grid; gap: 12px; }
+  .bn-steps li { counter-increment: s; position: relative; padding-inline-start: 44px; min-height: 32px; padding-top: 3px; }
+  .bn-steps li::before {
+    content: counter(s); position: absolute; inset-inline-start: 0; top: 0; display: grid; place-items: center; width: 32px; height: 32px;
+    border-radius: 50%; border: 1.5px solid var(--esp); font-family: var(--fm); font-weight: 700; font-size: 14px;
+  }
+  @media (max-width: 760px) {
+    .bn-tp { grid-template-columns: 1fr; }
+    .bn-tab { flex: 0 0 auto; }
+    .bn-recipe--sm { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  /* ---------- quotes ---------- */
+  .bn-quotes { padding-block: clamp(50px, 7vw, 90px); }
+  .bn-quotes__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 22px; }
+  .bn-quote { padding: 26px 24px; background: var(--paper); border-radius: 2px; box-shadow: 0 10px 24px -16px rgba(42, 24, 16, 0.5); position: relative; }
+  .bn-quote::before {
+    content: ''; position: absolute; top: -10px; inset-inline-start: 50%; width: 80px; height: 22px; margin-inline-start: -40px;
+    background: rgba(217, 83, 30, 0.35); transform: rotate(-3deg);
+  }
+  .bn-quote--0 { transform: rotate(-1.2deg); }
+  .bn-quote--1 { transform: rotate(0.8deg) translateY(10px); }
+  .bn-quote--2 { transform: rotate(-0.5deg); }
+  .bn-quote blockquote p { font-family: var(--fd); font-weight: var(--fdw); font-size: 1.18rem; line-height: 1.45; }
+  .bn:lang(ar) .bn-quote blockquote p { font-weight: 500; font-size: 1.15rem; line-height: 1.75; }
+  .bn-quote figcaption { margin-top: 16px; font-family: var(--fm); font-size: 13px; color: var(--mute); }
+  .bn:lang(ar) .bn-quote figcaption { font-family: var(--fb); }
+  .bn-quote figcaption b { color: var(--esp); }
+  @media (max-width: 860px) {
+    .bn-quotes__grid { grid-template-columns: 1fr; gap: 24px; }
+    .bn-quote--1 { transform: rotate(0.8deg); }
+  }
+
+  /* ---------- visit (mini) & map ---------- */
+  .bn-visitmini {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); align-items: center;
+    margin-bottom: clamp(56px, 8vw, 110px); padding: clamp(18px, 3vw, 30px); border: 1.5px solid var(--esp); border-radius: var(--r); background: var(--paper);
+  }
+  .bn-visitmini__map, .bn-visit__map { border-radius: 4px; overflow: hidden; border: 1px solid var(--line-2); }
+  .bn-map { width: 100%; height: auto; }
+  .bn-map__t { font-family: var(--fb); font-size: 13px; font-weight: 700; }
+  .bn-map__s { font-family: var(--fb); font-size: 11px; font-weight: 600; }
+  .bn-map__pin { font-family: var(--fd); font-size: 16px; }
+  .bn.is-motion .bn-map__route { animation: bn-dash 1.6s linear infinite; }
+  @keyframes bn-dash { to { stroke-dashoffset: -20; } }
+  .bn-visitmini__addr { display: flex; gap: 8px; align-items: flex-start; margin-block: 18px 22px; font-weight: 600; }
+  .bn-visitmini__addr .bn-ico { margin-top: 3px; color: var(--orange-2); }
+  @media (max-width: 820px) { .bn-visitmini { grid-template-columns: 1fr; } }
+
+  /* ---------- page heads ---------- */
+  .bn-phead { padding-block: clamp(40px, 6vw, 84px) clamp(26px, 4vw, 44px); }
+  .bn-phead--tight { padding-bottom: clamp(18px, 3vw, 28px); }
+  .bn-phead--split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); gap: 30px 60px; align-items: end; }
+  @media (max-width: 900px) { .bn-phead--split { grid-template-columns: 1fr; } }
+
+  /* ---------- shop ---------- */
+  .bn-shop { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: clamp(20px, 3vw, 40px); align-items: start; padding-bottom: clamp(60px, 8vw, 110px); }
+  .bn-filters { position: sticky; top: calc(var(--head-h) + 48px); }
+  .bn-filters__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 12px; border-bottom: 3px double var(--line-2); }
+  .bn-filters__head h2 { display: flex; align-items: center; gap: 8px; font-family: var(--fd); font-weight: var(--fdw); font-size: 1.35rem; }
+  .bn-filters__toggle { display: none; }
+  .bn-filters__n { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: var(--orange); color: #fff; font-size: 13px; }
+  .bn-fset { padding-block: 18px; border-bottom: 1px dashed var(--line-2); }
+  .bn-fset legend { float: inline-start; width: 100%; margin-bottom: 10px; font-family: var(--fm); font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--mute); }
+  .bn:lang(ar) .bn-fset legend { font-family: var(--fb); font-size: 14px; }
+  .bn-chips { display: flex; flex-wrap: wrap; gap: 6px; clear: both; }
+  .bn-chip { position: relative; display: inline-flex; cursor: pointer; }
+  .bn-chip input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .bn-chip > span {
+    display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 13px; border: 1.5px solid var(--line-2); border-radius: 999px;
+    background: var(--paper-2); font-size: 14px; font-weight: 500; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .bn-chip em { font-style: normal; font-family: var(--fm); font-size: 11.5px; color: var(--mute); }
+  .bn-chip:hover > span { border-color: var(--esp); }
+  .bn-chip input:checked + span { background: var(--esp); border-color: var(--esp); color: var(--paper); }
+  .bn-chip input:checked + span em { color: var(--kraft-3); }
+  .bn-chip input:checked + span .bn-beans i { border-color: var(--paper); }
+  .bn-chip input:checked + span .bn-beans i.on { background: var(--paper); }
+  .bn-chip input:focus-visible + span { outline: 3px solid var(--orange); outline-offset: 2px; }
+  .bn-chip input:disabled + span { opacity: 0.4; cursor: not-allowed; }
+  .bn-filters__help { margin-top: 18px; padding: 16px; border-radius: var(--r); background: var(--paper); border: 1px solid var(--line); font-size: 14px; color: var(--mute); }
+  .bn-filters__help .bn-btn { margin-top: 12px; }
+  .bn-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 3px double var(--line-2); }
+  .bn-toolbar__count { font-family: var(--fm); font-weight: 700; font-size: 14px; }
+  .bn:lang(ar) .bn-toolbar__count { font-family: var(--fb); }
+  .bn-select { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; color: var(--mute); }
+  .bn-select select, .bn-field select {
+    min-height: 44px; padding: 0 38px 0 14px; border: 1.5px solid var(--esp); border-radius: 999px; color: var(--esp);
+    background: var(--paper-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%232a1810' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 14px center;
+    appearance: none; font-weight: 600; font-size: 14px; max-width: 100%;
+  }
+  [dir='rtl'] .bn-select select, [dir='rtl'] .bn-field select { padding: 0 14px 0 38px; background-position: left 14px center; }
+  .bn-empty { display: grid; justify-items: center; gap: 14px; padding: 60px 20px; text-align: center; border: 1.5px dashed var(--line-2); border-radius: var(--r); color: var(--mute); }
+  @media (max-width: 900px) {
+    .bn-shop { grid-template-columns: 1fr; }
+    .bn-filters { position: static; }
+    .bn-filters__head { display: none; }
+    .bn-filters__toggle { display: inline-flex; }
+    .bn-filters__body { display: none; margin-top: 12px; padding: 4px 16px 16px; border: 1.5px solid var(--esp); border-radius: var(--r); background: var(--paper); }
+    .bn-filters__body.is-open { display: block; }
+    .bn-filters .bn-textbtn[data-bn-clear] { margin-inline-start: 12px; }
+  }
+
+  /* ---------- product detail ---------- */
+  .bn-crumbs { padding-block: 22px 18px; }
+  .bn-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; }
+  .bn-crumbs li + li::before { content: '/'; margin-inline-end: 10px; color: var(--line-2); }
+  .bn-crumbs a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); }
+  .bn-crumbs a:hover { color: var(--orange-2); }
+  .bn-crumbs__back { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+  .bn-crumbs [aria-current] { color: var(--mute); }
+  .bn-pd { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: clamp(24px, 4vw, 64px); align-items: start; }
+  .bn-pd__visual { position: sticky; top: calc(var(--head-h) + 50px); display: grid; gap: 16px; }
+  .bn-pd__art {
+    position: relative; display: grid; place-items: center; aspect-ratio: 1 / 0.92; padding: 8% 24%; border-radius: 10px; border: 1.5px solid var(--esp);
+    background:
+      radial-gradient(circle at 50% 58%, color-mix(in srgb, var(--lab, #d9531e) 40%, transparent) 0 36%, transparent 36.5%),
+      repeating-radial-gradient(circle at 50% 58%, transparent 0 22px, rgba(42, 24, 16, 0.07) 22px 23px),
+      var(--kraft-2);
+    overflow: hidden;
+  }
+  .bn-pd__bag { width: 100%; filter: drop-shadow(0 22px 22px rgba(42, 24, 16, 0.3)); }
+  .bn-pd__bag--photo { position: absolute; inset: 0; filter: none; }
+  .bn-pd__bag--photo .bn-bag--photo { width: 100%; height: 100%; aspect-ratio: auto; border: 0; border-radius: 0; box-shadow: none; }
+  .bn-pd__badge {
+    position: absolute; z-index: 2; top: 18px; inset-inline-start: 18px; padding: 7px 12px; border-radius: 3px; background: var(--esp); color: var(--paper);
+    font-family: var(--fm); font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; transform: rotate(-4deg);
+  }
+  .bn:lang(ar) .bn-pd__badge { font-family: var(--fb); font-size: 13px; }
+  .bn-fresh { padding: 18px 20px; border-radius: var(--r); background: var(--paper); border: 1.5px solid var(--esp); }
+  .bn-fresh__head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; }
+  .bn-fresh__head h2 { display: flex; align-items: center; gap: 8px; font-family: var(--fm); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; }
+  .bn:lang(ar) .bn-fresh__head h2 { font-family: var(--fb); font-size: 14px; }
+  .bn-fresh__date { font-family: var(--fm); font-weight: 700; font-size: 14px; color: var(--green); }
+  .bn-fresh__bar { position: relative; display: flex; height: 12px; margin-top: 16px; border-radius: 999px; overflow: visible; }
+  .bn-fresh__seg { height: 100%; }
+  .bn-fresh__seg.is-rest { flex: 3; background: var(--kraft-3); border-start-start-radius: 999px; border-end-start-radius: 999px; }
+  .bn-fresh__seg.is-peak { flex: 25; background: linear-gradient(90deg, #8ea052, var(--green)); }
+  [dir='rtl'] .bn-fresh__seg.is-peak { background: linear-gradient(-90deg, #8ea052, var(--green)); }
+  .bn-fresh__seg.is-fade { flex: 7; background: var(--kraft-2); border-start-end-radius: 999px; border-end-end-radius: 999px; }
+  .bn-fresh__mark {
+    position: absolute; top: 50%; width: 22px; height: 22px; margin-inline-start: -11px; margin-top: -11px; border-radius: 50%;
+    background: var(--orange); border: 3px solid var(--paper); box-shadow: 0 0 0 1.5px var(--esp); transition: inset-inline-start 0.6s ease;
+  }
+  .bn-fresh__scale { display: grid; grid-template-columns: 3fr 25fr 7fr; margin-top: 8px; font-family: var(--fm); font-size: 11px; color: var(--mute); text-transform: uppercase; }
+  .bn-fresh__scale span:first-child { display: none; }
+  .bn:lang(ar) .bn-fresh__scale { font-family: var(--fb); font-size: 12px; }
+  .bn-fresh__scale span:nth-child(2) { white-space: nowrap; }
+  .bn-fresh__scale span:nth-child(3) { text-align: center; }
+  .bn-fresh__scale span:nth-child(4) { text-align: end; }
+  .bn-fresh__msg { margin-top: 12px; font-weight: 600; }
+  .bn-fresh__next { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; color: var(--mute); }
+  .bn-fresh__next .bn-ico { color: var(--orange); }
+  .bn-pd__title { margin-top: 12px; font-family: var(--fd); font-weight: var(--fdw); font-size: clamp(2.1rem, 4.6vw, 3.6rem); line-height: var(--lh-d); letter-spacing: -0.015em; }
+  .bn-pd__region { margin-top: 10px; font-family: var(--fm); font-size: 14px; color: var(--mute); }
+  .bn:lang(ar) .bn-pd__region { font-family: var(--fb); }
+  .bn-pd__desc { margin-top: 16px; font-size: 1.08rem; max-width: 56ch; }
+  .bn-pd__notes ul { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .bn-pd__notes li { padding: 6px 14px; border-radius: 999px; background: var(--lab, var(--esp)); color: var(--lab-ink, var(--paper)); font-weight: 600; font-size: 14px; }
+  .bn-spec { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 22px; border-top: 3px double var(--line-2); }
+  .bn-spec > div { padding: 12px 0; border-bottom: 1px dashed var(--line-2); }
+  .bn-spec > div:nth-child(odd) { padding-inline-end: 14px; }
+  .bn-spec dt { font-family: var(--fm); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--mute); }
+  .bn:lang(ar) .bn-spec dt { font-family: var(--fb); font-size: 13px; }
+  .bn-spec dd { margin-top: 2px; font-weight: 600; }
+  .bn-taste { display: grid; gap: 8px; margin-top: 20px; }
+  .bn-taste__row { display: grid; grid-template-columns: 100px 1fr; align-items: center; gap: 10px; font-size: 14px; }
+  .bn-taste__bar { display: flex; gap: 4px; }
+  .bn-taste__bar i { flex: 1; max-width: 46px; height: 8px; border-radius: 2px; background: var(--kraft-2); border: 1px solid var(--line); }
+  .bn-taste__bar i.on { background: var(--esp); border-color: var(--esp); }
+
+  .bn-buy { margin-top: 26px; padding: clamp(18px, 3vw, 26px); border: 1.5px solid var(--esp); border-radius: 10px; background: var(--paper); display: grid; gap: 20px; box-shadow: 0 8px 0 var(--esp); }
+  .bn-buy__set legend, .bn-slots legend { margin-bottom: 10px; font-family: var(--fm); font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--mute); }
+  .bn:lang(ar) .bn-buy__set legend, .bn:lang(ar) .bn-slots legend { font-family: var(--fb); font-size: 14px; }
+  .bn-wopts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .bn-wopt, .bn-mode, .bn-rcard { position: relative; display: block; cursor: pointer; }
+  .bn-wopt input, .bn-mode input, .bn-rcard input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .bn-wopt > span, .bn-mode > span, .bn-rcard > span {
+    display: grid; gap: 2px; height: 100%; padding: 12px 14px; border: 1.5px solid var(--line-2); border-radius: var(--r); background: var(--paper-2);
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .bn-wopt b { font-family: var(--fd); font-weight: var(--fdw); font-size: 1.2rem; }
+  .bn-wopt small, .bn-mode small { font-family: var(--fm); font-size: 13px; color: var(--mute); }
+  .bn-wopt:hover > span, .bn-mode:hover > span, .bn-rcard:hover > span { border-color: var(--esp); }
+  .bn-wopt input:checked + span, .bn-mode input:checked + span, .bn-rcard input:checked + span { border-color: var(--esp); background: var(--kraft); box-shadow: inset 0 0 0 1.5px var(--esp); }
+  .bn-wopt input:focus-visible + span, .bn-mode input:focus-visible + span, .bn-rcard input:focus-visible + span { outline: 3px solid var(--orange); outline-offset: 2px; }
+  .bn-chip--radio input:checked + span { background: var(--esp); color: var(--paper); }
+  .bn-check { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; cursor: pointer; font-size: 15px; }
+  .bn-check input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--orange); flex: none; }
+  .bn-check em { font-style: normal; font-family: var(--fm); color: var(--orange-2); }
+  .bn-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .bn-mode b { display: flex; align-items: center; gap: 6px; font-size: 15px; }
+  .bn-freq { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+  .bn-freq__l { font-size: 14px; color: var(--mute); margin-inline-end: 4px; }
+  .bn-buy__foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding-top: 16px; border-top: 1px dashed var(--line-2); }
+  .bn-qty { display: inline-flex; align-items: center; border: 1.5px solid var(--esp); border-radius: 999px; background: var(--paper-2); }
+  .bn-qty button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; border-radius: 50%; }
+  .bn-qty button:hover:not(:disabled) { background: var(--kraft); }
+  .bn-qty button:disabled { opacity: 0.35; cursor: not-allowed; }
+  .bn-qty output { min-width: 30px; text-align: center; font-family: var(--fm); font-weight: 700; font-size: 16px; }
+  .bn-qty--sm button { width: 34px; height: 34px; }
+  .bn-qty--sm output { min-width: 24px; font-size: 14px; }
+  .bn-buy__total { display: grid; justify-items: end; text-align: end; line-height: 1.2; }
+  .bn-buy__total small { font-size: 13px; color: var(--mute); }
+  .bn-buy__total b { font-family: var(--fm); font-size: 1.7rem; }
+  .bn-buy__save { font-size: 13px; color: var(--green); font-weight: 700; margin-top: 2px; }
+  .bn-recipecard { margin-top: 26px; padding: 20px; border: 1.5px dashed var(--line-2); border-radius: var(--r); display: grid; gap: 14px; }
+  .bn-related { padding-block: clamp(56px, 8vw, 100px); }
+  .bn-related .bn-h2 { margin-bottom: 22px; }
+  @media (max-width: 900px) {
+    .bn-pd { grid-template-columns: 1fr; }
+    .bn-pd__visual { position: static; }
+    .bn-pd__art { aspect-ratio: 1 / 0.8; padding: 6% 30%; }
+  }
+  @media (max-width: 520px) {
+    .bn-wopts { gap: 6px; }
+    .bn-wopt > span { padding: 10px; }
+    .bn-wopt b { font-size: 1.05rem; }
+    .bn-wopt small { font-size: 12px; }
+    .bn-modes { grid-template-columns: 1fr; }
+    .bn-spec { grid-template-columns: 1fr; }
+    .bn-spec > div:nth-child(odd) { padding-inline-end: 0; }
+  }
+
+  /* ---------- subscribe ---------- */
+  .bn-substeps { display: grid; gap: 10px; }
+  .bn-substeps li { display: flex; gap: 14px; padding: 16px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); }
+  .bn-substeps li > span { font-family: var(--fm); font-weight: 700; font-size: 20px; color: var(--orange-2); }
+  .bn-substeps h2 { font-family: var(--fd); font-weight: var(--fdw); font-size: 1.2rem; line-height: 1.2; }
+  .bn-substeps p { margin-top: 4px; font-size: 14.5px; color: var(--mute); }
+  .bn-builder { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr); gap: clamp(20px, 3vw, 40px); align-items: start; }
+  .bn-builder__main { display: grid; gap: 24px; padding: clamp(18px, 3vw, 30px); background: var(--paper); border: 1.5px solid var(--esp); border-radius: 10px; }
+  .bn-builder__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .bn-sublist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .bn-subopt { position: relative; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1.5px solid var(--line-2); border-radius: var(--r); background: var(--paper-2); cursor: pointer; transition: border-color 0.15s ease, background-color 0.15s ease; }
+  .bn-subopt input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .bn-subopt:hover { border-color: var(--esp); }
+  .bn-subopt:has(input:checked) { border-color: var(--esp); background: var(--kraft); box-shadow: inset 0 0 0 1.5px var(--esp); }
+  .bn-subopt:has(input:focus-visible) { outline: 3px solid var(--orange); outline-offset: 2px; }
+  .bn-subopt--rc { grid-column: 1 / -1; }
+  .bn-subopt__sw { display: grid; place-items: center; width: 30px; height: 38px; border-radius: 4px 4px 8px 8px; background: var(--lab); color: var(--kraft); border: 1.5px solid var(--esp); }
+  .bn-subopt__t { display: grid; min-width: 0; line-height: 1.3; }
+  .bn-subopt__t b { font-size: 14.5px; }
+  .bn-subopt__t small { font-size: 12.5px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bn-subopt__p { font-family: var(--fm); font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .bn-plan { position: sticky; top: calc(var(--head-h) + 50px); }
+  .bn-plan__ticket {
+    position: relative; padding: 26px 24px; background: var(--esp); color: var(--kraft); border-radius: 10px;
+    -webkit-mask: radial-gradient(circle 12px at 0 62%, transparent 98%, #000) , radial-gradient(circle 12px at 100% 62%, transparent 98%, #000);
+    -webkit-mask-composite: source-in; mask-composite: intersect;
+  }
+  .bn-plan__k { font-family: var(--fm); font-size: 12.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #f0a274; }
+  .bn:lang(ar) .bn-plan__k { font-family: var(--fb); font-size: 14px; }
+  .bn-plan__name { margin-top: 8px; font-family: var(--fd); font-weight: var(--fdw); font-size: 1.6rem; line-height: 1.2; color: var(--paper); }
+  .bn-plan__lines { display: grid; gap: 8px; margin-top: 18px; padding-bottom: 20px; border-bottom: 1.5px dashed rgba(231, 214, 184, 0.35); font-size: 14.5px; }
+  .bn-plan__lines li { display: flex; align-items: center; gap: 10px; }
+  .bn-plan__lines .bn-ico { color: #f0a274; }
+  .bn-plan__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 20px; }
+  .bn-plan__price s { width: 100%; font-size: 13px; color: #b9a07c; }
+  .bn-plan__price b { font-family: var(--fm); font-size: 2rem; color: var(--paper); }
+  .bn-plan__price small { color: #c7b08c; }
+  .bn-plan__month { margin-block: 4px 20px; font-size: 14px; color: #c7b08c; }
+  .bn-perks { padding-block: clamp(56px, 8vw, 96px) 0; }
+  .bn-perks__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 22px; }
+  .bn-perks__grid li { display: flex; gap: 10px; align-items: flex-start; padding: 16px; border-top: 2px solid var(--esp); background: rgba(246, 237, 220, 0.6); font-weight: 500; }
+  .bn-perks__grid .bn-ico { color: var(--green); margin-top: 3px; }
+  @media (max-width: 1000px) { .bn-builder { grid-template-columns: 1fr; } .bn-plan { position: static; } }
+  @media (max-width: 700px) {
+    .bn-sublist, .bn-builder__row { grid-template-columns: 1fr; }
+    .bn-perks__grid { grid-template-columns: 1fr; }
+  }
+
+  /* ---------- FAQ ---------- */
+  .bn-faq { padding-block: clamp(50px, 7vw, 90px); }
+  .bn-faq__list { margin-top: 20px; border-top: 3px double var(--line-2); }
+  .bn-faq details { border-bottom: 1px dashed var(--line-2); }
+  .bn-faq summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 0; cursor: pointer; list-style: none;
+    font-family: var(--fd); font-weight: var(--fdw); font-size: 1.15rem; line-height: 1.35;
+  }
+  .bn:lang(ar) .bn-faq summary { font-weight: 600; }
+  .bn-faq summary::-webkit-details-marker { display: none; }
+  .bn-faq summary .bn-ico { transition: transform 0.25s ease; color: var(--orange-2); }
+  .bn-faq details[open] summary .bn-ico { transform: rotate(45deg); }
+  .bn-faq summary:hover { color: var(--orange-2); }
+  .bn-faq details p { padding-bottom: 20px; max-width: 70ch; color: var(--mute); }
+  .bn-faq--story { padding-block: 0; }
+
+  /* ---------- story ---------- */
+  .bn-story { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr); gap: clamp(26px, 5vw, 80px); padding-bottom: clamp(56px, 8vw, 100px); align-items: start; }
+  .bn-story__text { display: grid; gap: 18px; font-size: 1.06rem; max-width: 64ch; }
+  .bn-story__lede { font-family: var(--fd); font-weight: var(--fdw); font-size: clamp(1.3rem, 2.3vw, 1.7rem); line-height: 1.4; }
+  .bn:lang(ar) .bn-story__lede { line-height: 1.7; }
+  .bn-story__lede::first-letter { float: inline-start; font-size: 3.4em; line-height: 0.85; padding-inline-end: 10px; color: var(--orange-2); }
+  .bn:lang(ar) .bn-story__lede::first-letter { float: none; font-size: inherit; padding: 0; color: inherit; }
+  .bn-sig { display: grid; margin-top: 6px; padding-top: 16px; border-top: 1px dashed var(--line-2); }
+  .bn-sig b { font-family: var(--fd); font-weight: var(--fdw); font-size: 1.5rem; font-style: italic; }
+  .bn:lang(ar) .bn-sig b { font-style: normal; }
+  .bn-sig span { font-size: 14px; color: var(--mute); }
+  .bn-timeline { padding: 22px; background: var(--paper); border: 1.5px solid var(--esp); border-radius: var(--r); }
+  .bn-timeline ol { margin-top: 14px; display: grid; }
+  .bn-timeline li { position: relative; display: grid; grid-template-columns: 56px 1fr; gap: 12px; padding-block: 12px; border-top: 1px dashed var(--line-2); }
+  .bn-timeline__y { font-family: var(--fm); font-weight: 700; color: var(--orange-2); }
+  .bn-timeline p { font-size: 14.5px; }
+  @media (max-width: 900px) { .bn-story { grid-template-columns: 1fr; } }
+
+  .bn-roast { padding-block: clamp(56px, 8vw, 100px); background: var(--esp); color: var(--kraft); }
+  .bn-roast__head { max-width: 680px; }
+  .bn-roast__head .bn-h2 { color: var(--paper); }
+  .bn-roast__head > p:not(.bn-kicker) { margin-top: 14px; color: #c7b08c; }
+  .bn-roast__grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr); gap: clamp(20px, 4vw, 50px); margin-top: 34px; align-items: center; }
+  .bn-chart { padding: 16px; border: 1px solid rgba(231, 214, 184, 0.25); border-radius: var(--r); background: rgba(255, 255, 255, 0.03); }
+  .bn-chart svg { width: 100%; height: auto; }
+  .bn-chart__band { opacity: 0.1; transition: opacity 0.3s ease; }
+  .bn-chart__band.is-on { opacity: 0.38; }
+  .bn-chart__grid path { stroke: rgba(231, 214, 184, 0.18); stroke-dasharray: 3 5; }
+  .bn-chart__grid text { fill: #b9a07c; font-family: 'Courier Prime', monospace; font-size: 12px; }
+  .bn-chart__line { stroke: #f0a274; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+  .bn-chart__crack { fill: var(--orange); stroke: var(--esp); stroke-width: 3; }
+  .bn-chart__lbl { fill: var(--paper); font-family: 'Courier Prime', monospace; font-size: 12px; font-weight: 700; letter-spacing: 2px; }
+  .bn-chart figcaption { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; font-family: var(--fm); font-size: 12px; color: #b9a07c; }
+  .bn:lang(ar) .bn-chart figcaption { font-family: var(--fb); }
+  .bn-stages__btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .bn-stage {
+    display: grid; gap: 2px; padding: 12px 14px; border: 1.5px solid rgba(231, 214, 184, 0.3); border-radius: var(--r); background: transparent; color: var(--kraft);
+    text-align: start; border-inline-start: 6px solid var(--sc); transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+  .bn-stage:hover { background: rgba(255, 255, 255, 0.05); }
+  .bn-stage[aria-pressed='true'] { background: var(--paper); color: var(--esp); border-color: var(--paper); border-inline-start-color: var(--sc); }
+  .bn-stage__m { font-family: var(--fm); font-size: 12px; opacity: 0.8; justify-self: start; }
+  .bn-stage__t { font-family: var(--fd); font-weight: var(--fdw); font-size: 1.15rem; }
+  .bn-stages__desc { margin-top: 16px; min-height: 5.2em; padding: 16px; border-radius: var(--r); background: rgba(255, 255, 255, 0.05); color: #e7d6b8; }
+  @media (max-width: 900px) { .bn-roast__grid { grid-template-columns: 1fr; } }
+
+  .bn-visit { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: clamp(24px, 4vw, 60px); padding-block: clamp(56px, 8vw, 100px); align-items: center; scroll-margin-top: calc(var(--head-h) + 50px); }
+  .bn-open { display: inline-flex; align-items: center; gap: 8px; margin-top: 18px; padding: 8px 14px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line-2); font-size: 14px; }
+  .bn-open__dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
+  .bn-open.is-open .bn-open__dot { background: var(--green); }
+  .bn-visit__addr { display: grid; gap: 12px; margin-top: 20px; font-style: normal; }
+  .bn-visit__addr > span { display: flex; gap: 10px; align-items: flex-start; }
+  .bn-visit__addr .bn-ico { margin-top: 3px; color: var(--orange-2); }
+  .bn-visit__addr small { display: block; font-size: 12.5px; color: var(--mute); }
+  .bn-visit__addr span[dir='ltr'] { font-family: var(--fm); font-weight: 700; }
+  .bn-visit .bn-mini-h { margin-top: 22px; }
+  .bn-hours { display: grid; margin-top: 8px; border-top: 1px dashed var(--line-2); }
+  .bn-hours > div { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--line-2); }
+  .bn-hours dd { font-family: var(--fm); font-weight: 700; }
+  .bn-visit__btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+  @media (max-width: 900px) { .bn-visit { grid-template-columns: 1fr; } }
+
+  .bn-two { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(24px, 4vw, 60px); padding-bottom: clamp(60px, 8vw, 110px); align-items: start; }
+  .bn-wholesale { padding: clamp(20px, 3vw, 30px); background: var(--paper); border: 1.5px solid var(--esp); border-radius: var(--r); scroll-margin-top: calc(var(--head-h) + 50px); }
+  .bn-wholesale > p { margin-top: 10px; color: var(--mute); }
+  .bn-wform { display: grid; gap: 14px; margin-top: 20px; }
+  .bn-wform .bn-btn { justify-self: start; }
+  .bn-faq--story { scroll-margin-top: calc(var(--head-h) + 50px); }
+  @media (max-width: 900px) { .bn-two { grid-template-columns: 1fr; } }
+
+  /* ---------- forms ---------- */
+  .bn-field { display: grid; gap: 6px; align-content: start; }
+  .bn-field > span { font-weight: 600; font-size: 14px; }
+  .bn-field input {
+    width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid var(--line-2); border-radius: var(--r); background: var(--paper-2); color: var(--esp); font-size: 16px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  [dir='rtl'] .bn-field input[dir='ltr'] { text-align: right; }
+  .bn-field input:hover { border-color: var(--esp); }
+  .bn-field input:focus { outline: none; border-color: var(--esp); box-shadow: 0 0 0 3px rgba(217, 83, 30, 0.35); }
+  .bn-field select { border-radius: var(--r); min-height: 48px; width: 100%; font-size: 15px; }
+  .bn-field input[aria-invalid='true'], .bn-field select[aria-invalid='true'] { border-color: var(--red); box-shadow: 0 0 0 3px rgba(179, 38, 30, 0.15); }
+  .bn-err { color: var(--red); font-size: 13.5px; font-weight: 600; }
+  .bn-field .bn-hint { margin-top: 0; font-size: 12.5px; }
+  .bn-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+  .bn-field--full { grid-column: 1 / -1; }
+  .bn-fields--card { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 560px) {
+    .bn-fields { grid-template-columns: 1fr; }
+    .bn-fields--card { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* ---------- checkout ---------- */
+  .bn-co { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr); gap: clamp(20px, 3vw, 40px); align-items: start; padding-bottom: clamp(60px, 8vw, 110px); }
+  .bn-co__main { display: grid; gap: 18px; }
+  .bn-cobox { padding: clamp(18px, 3vw, 26px); background: var(--paper); border: 1.5px solid var(--esp); border-radius: 10px; }
+  .bn-cobox > legend { float: inline-start; width: 100%; display: flex; align-items: center; gap: 12px; font-family: var(--fd); font-weight: var(--fdw); font-size: 1.4rem; line-height: 1.2; }
+  .bn-cobox > legend + * { clear: both; }
+  .bn-cobox__n { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--esp); color: var(--paper); font-family: var(--fm); font-size: 15px; font-weight: 700; flex: none; }
+  .bn-rcards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+  .bn-rcards--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bn-rcard > span { gap: 4px; padding: 14px; }
+  .bn-rcard .bn-ico { color: var(--orange-2); margin-bottom: 4px; }
+  .bn-rcard b { font-size: 15px; }
+  .bn-rcard small { font-size: 13px; color: var(--mute); }
+  .bn-slots { margin-top: 2px; }
+  .bn-pickupinfo { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; padding: 14px; border-radius: var(--r); background: var(--kraft); font-weight: 500; }
+  .bn-pickupinfo .bn-ico { margin-top: 3px; color: var(--orange-2); }
+  .bn-paybox { margin-top: 6px; }
+  .bn-cliq { display: grid; gap: 8px; margin-top: 16px; padding: 16px; border: 1.5px dashed var(--esp); border-radius: var(--r); background: var(--paper-2); font-size: 14.5px; }
+  .bn-cliq__alias { justify-self: start; padding: 6px 12px; border-radius: 4px; background: var(--esp); color: var(--paper); font-family: var(--fm); font-weight: 700; letter-spacing: 0.08em; }
+  .bn-paybox .bn-hint { margin-top: 12px; }
+  .bn-errsum { padding: 14px 16px; border-radius: var(--r); background: #f7dcd3; border: 1.5px solid var(--red); color: var(--red); font-weight: 700; }
+  .bn-sum { position: sticky; top: calc(var(--head-h) + 50px); }
+  .bn-sum__in { padding: clamp(18px, 3vw, 24px); background: var(--paper); border: 1.5px solid var(--esp); border-radius: 10px; box-shadow: 0 8px 0 var(--esp); display: grid; gap: 16px; }
+  .bn-sum__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .bn-sum__head h2 { font-family: var(--fd); font-weight: var(--fdw); font-size: 1.35rem; }
+  .bn-sum__list { display: grid; gap: 10px; max-height: 340px; overflow: auto; padding-inline-end: 4px; }
+  .bn-sumline { display: grid; grid-template-columns: auto auto 1fr auto; gap: 10px; align-items: center; font-size: 14px; }
+  .bn-sumline .bn-line__sw { width: 26px; height: 32px; }
+  .bn-sumline__q { font-family: var(--fm); font-weight: 700; }
+  .bn-sumline__main { display: grid; min-width: 0; line-height: 1.3; }
+  .bn-sumline__main small { color: var(--mute); font-size: 12.5px; }
+  .bn-sumline__p { font-family: var(--fm); font-weight: 700; white-space: nowrap; }
+  .bn-sum__tot { display: grid; gap: 6px; padding-top: 14px; border-top: 3px double var(--line-2); }
+  .bn-sum__tot > div { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; }
+  .bn-sum__tot dd { font-family: var(--fm); font-weight: 700; }
+  .bn-sum__tot .is-total { margin-top: 6px; padding-top: 10px; border-top: 1px dashed var(--line-2); font-size: 18px; font-weight: 700; }
+  .bn-sum__tot .is-total dd { font-size: 1.4rem; color: var(--orange-2); }
+  .bn-sum__roast { display: flex; gap: 6px; align-items: center; font-size: 13.5px; color: var(--green); font-weight: 600; }
+  .bn-sum__terms { font-size: 12.5px; color: var(--mute); }
+  .bn-coempty, .bn-codone { display: grid; justify-items: center; gap: 14px; max-width: 560px; margin: 0 auto clamp(60px, 8vw, 110px); padding: clamp(30px, 6vw, 60px) 24px; text-align: center; background: var(--paper); border: 1.5px solid var(--esp); border-radius: 10px; }
+  .bn-coempty p, .bn-codone p { color: var(--mute); }
+  .bn-codone__ico { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--green); color: #fff; }
+  @media (max-width: 1000px) {
+    .bn-co { grid-template-columns: 1fr; }
+    .bn-sum { position: static; }
+    .bn-sum__list { max-height: none; }
+  }
+  @media (max-width: 620px) { .bn-rcards--3 { grid-template-columns: 1fr; } }
+  @media (max-width: 420px) { .bn-rcards { grid-template-columns: 1fr; } }
+
+  /* free-delivery meter */
+  .bn-meter { display: grid; gap: 8px; font-size: 13.5px; font-weight: 600; }
+  .bn-meter__bar { display: block; height: 8px; border-radius: 999px; background: var(--kraft-2); overflow: hidden; }
+  .bn-meter__bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--orange); transition: width 0.5s ease; }
+  .bn-meter.is-free { color: var(--green); }
+  .bn-meter.is-free .bn-meter__bar i { background: var(--green); }
+
+  /* ---------- footer ---------- */
+  .bn-foot { padding-block: clamp(50px, 7vw, 90px) 26px; background: var(--esp); color: var(--kraft); }
+  .bn-foot__grid { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); gap: 34px; }
+  .bn-foot__brand > p:not(.bn-foot__word) { margin-top: 12px; color: #c7b08c; max-width: 40ch; }
+  .bn-foot__h { font-family: var(--fm); font-size: 12.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #f0a274; margin-bottom: 14px; }
+  .bn:lang(ar) .bn-foot__h { font-family: var(--fb); font-size: 14px; }
+  .bn-foot__links { display: grid; gap: 4px; }
+  .bn-foot__links a { display: inline-flex; min-height: 32px; align-items: center; }
+  .bn-foot__links a:hover { color: var(--paper); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--orange); }
+  .bn-foot__addr { display: grid; gap: 8px; font-style: normal; color: #d9c5a5; font-size: 14.5px; }
+  .bn-foot__phone { font-family: var(--fm); font-weight: 700; color: var(--paper); }
+  [dir='rtl'] .bn-foot__phone { text-align: right; }
+  .bn-foot__social { display: flex; gap: 14px; margin-top: 12px; }
+  .bn-news { margin-top: 26px; }
+  .bn-news__b { font-size: 14px; color: #c7b08c; margin-top: -6px; }
+  .bn-news__row { display: flex; gap: 8px; margin-top: 12px; max-width: 420px; }
+  .bn-news__row input {
+    flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; border: 1.5px solid rgba(231, 214, 184, 0.4); border-radius: 999px; background: transparent; color: var(--paper); font-size: 15px;
+  }
+  .bn-news__row input::placeholder { color: #9c8466; }
+  .bn-news__row input:focus { outline: none; border-color: var(--orange); }
+  .bn-news__row input[aria-invalid='true'] { border-color: #ff8a73; }
+  .bn-news__msg { min-height: 1.4em; margin-top: 8px; font-size: 13.5px; color: #f0a274; }
+  .bn-foot__bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 46px; padding-top: 18px; border-top: 1px solid rgba(231, 214, 184, 0.2); font-size: 13.5px; color: #b9a07c; padding-bottom: 50px; }
+  .bn-foot :focus-visible { outline-color: #f0a274; }
+  @media (max-width: 900px) { .bn-foot__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bn-foot__brand { grid-column: 1 / -1; } }
+  @media (max-width: 480px) { .bn-foot__grid { grid-template-columns: 1fr; } }
+
+  /* ---------- cart drawer ---------- */
+  .bn-drawer { position: fixed; inset: 0; z-index: 120; }
+  .bn-drawer__scrim { position: absolute; inset: 0; background: rgba(42, 24, 16, 0.5); opacity: 0; transition: opacity 0.3s ease; backdrop-filter: blur(2px); }
+  .bn-drawer__panel {
+    position: absolute; top: 0; bottom: 0; inset-inline-end: 0; width: min(440px, 100%); display: flex; flex-direction: column;
+    background-color: var(--paper); border-inline-start: 1.5px solid var(--esp); box-shadow: -30px 0 60px -30px rgba(42, 24, 16, 0.6);
+    transform: translateX(calc(105% * var(--dx))); transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); outline: none;
+  }
+  .bn-drawer.is-open .bn-drawer__scrim { opacity: 1; }
+  .bn-drawer.is-open .bn-drawer__panel { transform: none; }
+  .bn-drawer__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; border-bottom: 3px double var(--line-2); }
+  .bn-drawer__head h2 { display: flex; align-items: center; gap: 10px; font-family: var(--fd); font-weight: var(--fdw); font-size: 1.6rem; }
+  .bn-drawer__n { display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 7px; border-radius: 999px; background: var(--orange); color: #fff; font-family: var(--fm); font-size: 14px; }
+  .bn-meter--drawer { padding: 14px 20px; border-bottom: 1px dashed var(--line-2); }
+  .bn-lines { flex: 1; overflow-y: auto; padding: 8px 20px; overscroll-behavior: contain; }
+  .bn-line { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: start; padding: 14px 0; border-bottom: 1px dashed var(--line-2); }
+  .bn-line__sw {
+    position: relative; display: block; width: 46px; height: 58px; border-radius: 4px 4px 9px 9px; background: #c9a274; border: 1.5px solid var(--esp); overflow: hidden;
+  }
+  .bn-line__sw::after { content: ''; position: absolute; inset: 38% 14% 16%; border-radius: 2px; background: var(--lab, var(--orange)); }
+  .bn-line__sw::before { content: ''; position: absolute; inset-inline: 0; top: 16%; height: 3px; background: #6f6a62; }
+  .bn-line__name { font-weight: 700; line-height: 1.3; }
+  .bn-line__meta { font-size: 13px; color: var(--mute); margin-top: 2px; }
+  .bn-line__subtag { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding: 2px 8px; border-radius: 999px; background: var(--green-2); color: var(--green); font-size: 12px; font-weight: 700; }
+  .bn-line__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+  .bn-line__price { font-family: var(--fm); font-size: 15px; }
+  .bn-line__rm { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: var(--mute); }
+  .bn-line__rm:hover { background: var(--kraft); color: var(--esp); }
+  .bn-drawer__empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 30px; text-align: center; color: var(--mute); }
+  .bn-drawer__foot { padding: 18px 20px 22px; border-top: 1.5px solid var(--esp); background: var(--paper-2); display: grid; gap: 10px; }
+  .bn-drawer__sub { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; }
+  .bn-drawer__sub b { font-family: var(--fm); font-size: 1.4rem; }
+  .bn-drawer__foot .bn-hint { margin-top: 0; }
+  .bn-drawer__cont { justify-self: center; }
+  .bn-drawer__saved { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--mute); }
+  .bn-promo { display: grid; gap: 6px; margin-top: 12px; }
+  .bn-promo__l { font-weight: 600; font-size: 14px; }
+  .bn-promo__row { display: flex; gap: 8px; }
+  .bn-promo__row input { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; border: 1.5px solid var(--esp); border-radius: var(--r); background: var(--paper); color: inherit; font-family: var(--fm); font-size: 15px; letter-spacing: 0.04em; text-transform: uppercase; }
+  .bn-promo__row input:focus { outline: none; box-shadow: 0 0 0 3px rgba(217, 83, 30, 0.35); }
+  .bn-promo__row input[aria-invalid='true'] { border-color: var(--red); }
+  .bn-promo .bn-hint { margin-top: 0; }
+  .bn-promo__applied { margin-top: 10px; align-items: center; justify-content: space-between; }
+  .bn-promo__applied small { font-family: var(--fm); font-weight: 700; color: var(--green); }
+  .bn-404 { padding-block: clamp(70px, 12vw, 140px); display: grid; gap: 16px; justify-items: start; }
+  .bn-404__body { color: var(--mute); max-width: 52ch; font-size: 1.05rem; }
+
+  /* ---------- toast & fly ---------- */
+  .bn-toast {
+    position: fixed; z-index: 110; bottom: 18px; inset-inline-end: 18px; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 36px);
+    padding: 12px 14px 12px 16px; border-radius: 999px; background: var(--esp); color: var(--paper); font-size: 14px; font-weight: 600;
+    box-shadow: 0 16px 40px -14px rgba(42, 24, 16, 0.7);
+  }
+  .bn-toast > .bn-ico { color: #9fb36a; }
+  .bn-toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bn-toast .bn-textbtn { color: #f0a274; flex: none; }
+  @media (max-width: 560px) { .bn-toast { bottom: 70px; inset-inline: 12px; border-radius: 14px; } }
+  .bn-fly { position: fixed; z-index: 130; width: 18px; height: 24px; border-radius: 50%; background: var(--esp); box-shadow: inset -3px 0 0 #1a0e08; pointer-events: none; }
+
+  /* ---------- reveal ---------- */
+  .bn.is-motion [data-sr] { opacity: 0; transform: translateY(26px); transition: opacity 0.7s ease, transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .bn.is-motion [data-sr].is-in { opacity: 1; transform: none; }
+  .bn.is-motion .bn-quote--0[data-sr].is-in { transform: rotate(-1.2deg); }
+  .bn.is-motion .bn-quote--1[data-sr].is-in { transform: rotate(0.8deg) translateY(10px); }
+  .bn.is-motion .bn-quote--2[data-sr].is-in { transform: rotate(-0.5deg); }
+  @media (max-width: 860px) { .bn.is-motion .bn-quote--1[data-sr].is-in { transform: rotate(0.8deg); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bn *, .bn *::before, .bn *::after { animation: none !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  }
+</style>

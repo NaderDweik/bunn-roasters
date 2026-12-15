@@ -1,0 +1,89 @@
+---
+// Brew ratio calculator and timer, mounted as the #/brew view. Logic lives in brew-calc.ts.
+import { content, type Lang } from './content';
+import Icon from './Icon.astro';
+
+interface Props { lang: Lang; }
+const { lang } = Astro.props;
+const t = content[lang];
+const C = t.brewCalc;
+const N = t.names;
+const methods = ['espresso', 'filter', 'french', 'turkish'] as const;
+---
+
+<section class="bn-view bn-brewc" data-view="brew" data-bn-brew aria-labelledby="bn-h-brewc" hidden>
+  <header class="bn-wrap bn-phead">
+    <div>
+      <p class="bn-kicker" data-rv>{C.kicker}</p>
+      <h1 class="bn-ptitle" id="bn-h-brewc" tabindex="-1" data-rv>{C.title}</h1>
+      <p class="bn-lede" data-rv>{C.intro}</p>
+    </div>
+  </header>
+
+  <div class="bn-wrap bn-brewc__grid">
+    <form class="bn-brewc__box" data-bc-form novalidate data-rv>
+      <fieldset class="bn-fset">
+        <legend>{C.method}</legend>
+        <div class="bn-chips">
+          {methods.map((m, i) => (
+            <label class="bn-chip bn-chip--radio">
+              <input type="radio" name="bc-m" value={m} checked={i === 1} />
+              <span>{N.brews[m]}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <div class="bn-fields">
+        <label class="bn-field">
+          <span>{C.dose}</span>
+          <input type="number" name="dose" inputmode="decimal" min="5" max="60" step="0.5" value="15" data-bc-dose aria-describedby="bn-bc-doseh bn-bc-err" />
+          <small class="bn-hint" id="bn-bc-doseh">{C.doseHint}</small>
+        </label>
+        <label class="bn-field">
+          <span>{C.ratio} · <output data-bc-ratio-out>1:16.7</output></span>
+          <input type="range" name="ratio" min="1.5" max="20" step="0.1" value="16.7" data-bc-ratio />
+        </label>
+      </div>
+      <p class="bn-err" id="bn-bc-err" data-bc-err aria-live="polite"></p>
+    </form>
+
+    <div class="bn-brewc__col">
+      <dl class="bn-brewc__out">
+        <div><dt>{C.water}</dt><dd dir="ltr" data-bc-water>—</dd></div>
+        <div><dt>{C.grind}</dt><dd data-bc-grind>—</dd></div>
+        <div><dt>{C.time}</dt><dd dir="ltr" data-bc-target>—</dd></div>
+      </dl>
+
+      <div class="bn-brewc__box">
+        <p class="bn-brewc__time" data-bc-time dir="ltr">0:00</p>
+        <div class="bn-brewc__btns">
+          <button type="button" class="bn-btn bn-btn--orange" data-bc-start aria-pressed="false">{C.start}</button>
+          <button type="button" class="bn-btn bn-btn--line" data-bc-reset>{C.reset}</button>
+        </div>
+        <p class="bn-hint" data-bc-live aria-live="polite"></p>
+      </div>
+
+      <p class="bn-brewc__tip"><Icon name="drop" size={16} />{C.tip}</p>
+      <a class="bn-link" data-bc-shop href="#/shop">{C.shopCta}<Icon name="arrow" size={18} /></a>
+    </div>
+  </div>
+</section>
+
+<style>
+  .bn-brewc { padding-block: clamp(30px, 5vw, 60px) clamp(60px, 8vw, 100px); }
+  .bn-brewc__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(20px, 3vw, 40px); margin-top: clamp(24px, 4vw, 40px); align-items: start; }
+  .bn-brewc__col { display: grid; gap: 18px; }
+  .bn-brewc__box { display: grid; gap: 18px; padding: clamp(20px, 3vw, 30px); background: var(--paper); border: 1.5px solid var(--esp); border-radius: var(--r); }
+  .bn-brewc__out { display: grid; gap: 10px; padding: 18px 20px; border-radius: var(--r); background: var(--paper-2); border: 1px solid var(--line); }
+  .bn-brewc__out > div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; font-size: 15px; }
+  .bn-brewc__out dt { color: var(--mute); }
+  .bn-brewc__out dd { font-family: var(--fm); font-weight: 700; text-align: end; }
+  .bn-brewc__time { font-family: var(--fm); font-weight: 700; font-size: clamp(3rem, 9vw, 5rem); line-height: 1; color: var(--esp); font-variant-numeric: tabular-nums; text-align: center; }
+  .bn-brewc__time.is-due { color: var(--orange-2); }
+  .bn-brewc__btns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .bn-brewc__tip { display: flex; gap: 8px; align-items: flex-start; font-size: 14.5px; color: var(--mute); }
+  @media (max-width: 800px) {
+    .bn-brewc__grid { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

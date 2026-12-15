@@ -1,0 +1,53 @@
+---
+// One coffee on the shelf. Used by the home "featured" row, the shop grid and "related" on the product page.
+import { content, unitPrice, money, roastLevel, products, type Product, type Lang } from './content';
+import Bag from './Bag.astro';
+import Icon from './Icon.astro';
+import { photosFor } from '../photo';
+interface Props { p: Product; lang: Lang; level?: 'h2' | 'h3'; }
+const { p, lang, level = 'h3' } = Astro.props;
+const t = content[lang];
+const c = t.coffees[p.id];
+const N = t.names;
+const H = level;
+const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
+const href = `#/product?id=${p.id}`;
+const lvl = roastLevel[p.roast];
+const hasPhoto = !!photosFor('bunn-roasters')[`coffee-${p.id}`];
+---
+<article
+  class="bn-card"
+  data-bn-card={p.id}
+  data-origin={p.origin}
+  data-roast={p.roast}
+  data-brews={p.brews.join(' ')}
+  data-price={p.base}
+  data-rank={products.indexOf(p)}
+  style={`--lab:${p.label};--lab-ink:${p.ink}`}
+>
+  <div class:list={['bn-card__art', hasPhoto && 'bn-card__art--photo']}>
+    <Bag p={p} origin={N.origins[p.origin]} name={c.short} />
+    {p.badge && <span class:list={['bn-card__badge', `is-${p.badge}`]}>{N.badges[p.badge]}</span>}
+  </div>
+  <div class="bn-card__body">
+    <p class="bn-card__stamp"><span data-bn-roasted={p.id}>&nbsp;</span></p>
+    <H class="bn-card__name"><a href={href} class="bn-card__link">{c.name}</a></H>
+    <p class="bn-card__region">{c.region}</p>
+    <ul class="bn-card__notes">
+      {c.notes.map((n) => <li>{n}</li>)}
+    </ul>
+    <div class="bn-card__foot">
+      <p class="bn-card__price">
+        <small>{t.common.from}</small>
+        <b>{money(unitPrice(p, '250'), lang)}</b>
+        <small>{t.common.per250}</small>
+      </p>
+      <span class="bn-beans" role="img" aria-label={fill(t.shop.roastedLabel, { level: N.roasts[p.roast] })}>
+        {[0, 1, 2].map((i) => <i class:list={[i < lvl && 'on']}></i>)}
+      </span>
+    </div>
+    <button type="button" class="bn-btn bn-btn--add" data-bn-quick={p.id} aria-label={fill(t.shop.addLabel, { name: c.name })}>
+      <Icon name="plus" size={16} />{t.shop.add}
+    </button>
+  </div>
+</article>
