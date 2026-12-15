@@ -27,6 +27,7 @@ export const meta: DemoMeta = {
       'Subscriptions every 2 or 4 weeks at 10% off',
       'Promo codes in the cart and at checkout (try BUNN10)',
       'Brew ratio calculator with a timer for each method',
+      'Five-question taste quiz that matches three coffees',
     ],
     ar: [
       'متجر مع تصفية حسب المنشأ والتحميص وطريقة التحضير',
@@ -37,12 +38,13 @@ export const meta: DemoMeta = {
       'اشتراكات كل أسبوعين أو أربعة بخصم 10%',
       'أكواد خصم في السلة وعند الدفع (جرّب BUNN10)',
       'حاسبة نسبة التحضير مع مؤقت لكل طريقة',
+      'اختبار ذوق من خمسة أسئلة يطابقك مع ثلاث قهوات',
     ],
   },
-  views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew'],
+  views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew', 'quiz'],
   pages: {
-    en: ['Home', 'Shop', 'Subscriptions', 'Story & visit', 'Checkout'],
-    ar: ['الرئيسية', 'المتجر', 'الاشتراكات', 'قصتنا وزيارتنا', 'إتمام الطلب'],
+    en: ['Home', 'Shop', 'Subscriptions', 'Story & visit', 'Checkout', 'Taste quiz'],
+    ar: ['الرئيسية', 'المتجر', 'الاشتراكات', 'قصتنا وزيارتنا', 'إتمام الطلب', 'اختبار الذوق'],
   },
   palette: [
     { name: { en: 'Espresso', ar: 'إسبريسو' }, hex: '#2a1810' },
