@@ -1,0 +1,220 @@
+---
+// View #/wheel: six flavour families around a wheel; tap a note to see which coffees carry it.
+// Grouping lives in logic.ts. Notes are keyed by the English copy and shown in the active language.
+import { content, products, unitPrice, money, type Lang } from '../../site/content';
+import { strings } from './strings';
+import { FAMILIES, familyNotes, type Family, type WheelCoffee } from './logic';
+
+interface Props { lang: Lang; }
+const { lang } = Astro.props;
+const t = content[lang];
+const s = strings[lang];
+
+const coffees: WheelCoffee[] = products.map((p) => ({ id: p.id, notes: content.en.coffees[p.id].notes }));
+const labels: Record<string, string> = {};
+for (const p of products) content.en.coffees[p.id].notes.forEach((n, i) => (labels[n] = t.coffees[p.id].notes[i]));
+
+const colour: Record<Family, string> = {
+  floral: '#f3e3c3',
+  citrus: '#e8b64a',
+  fruit: '#d9531e',
+  sweet: '#b7793f',
+  cocoa: '#5a3a28',
+  spice: '#5f7134',
+};
+
+// Ring buttons sit on a circle, clockwise from the top, one every 60 degrees.
+const RADIUS = 36;
+const ring = FAMILIES.map((f, i) => {
+  const a = (i * 60 * Math.PI) / 180;
+  return { id: f, x: 50 + RADIUS * Math.sin(a), y: 50 - RADIUS * Math.cos(a), colour: colour[f] };
+});
+
+const priceOf = (id: string) => {
+  const p = products.find((x) => x.id === id)!;
+  return `${money(unitPrice(p, '250'), lang)} ${t.common.per250}`;
+};
+
+const data = JSON.stringify({
+  families: FAMILIES.map((f) => ({
+    id: f,
+    label: s.families[f],
+    notes: familyNotes(f, coffees).map((e) => ({
+      note: labels[e.note],
+      coffees: e.coffees.map((id) => ({ id, name: t.coffees[id as keyof typeof t.coffees].name, price: priceOf(id) })),
+    })),
+  })),
+  count: s.notesCount,
+  title: s.notesTitle,
+  prompt: s.prompt,
+  resultsFor: s.resultsFor,
+  pick: s.pickFamily,
+  shop: s.shop,
+  href: '#/product?id=',
+});
+---
+
+<section class="bn-view bn-wheel" data-view="wheel" aria-labelledby="bn-h-wheel" data-wheel={data} hidden>
+  <header class="bn-wrap bn-phead">
+    <p class="bn-kicker" data-rv>{s.kicker}</p>
+    <h1 class="bn-ptitle" id="bn-h-wheel" tabindex="-1" data-rv>{s.title}</h1>
+    <p class="bn-lede" data-rv>{s.lead}</p>
+  </header>
+
+  <div class="bn-wrap bn-wheel__grid">
+    <div class="bn-wheel__board" data-rv>
+      <div class="bn-wheel__ring" style={`--f0:${colour.floral};--f1:${colour.citrus};--f2:${colour.fruit};--f3:${colour.sweet};--f4:${colour.cocoa};--f5:${colour.spice}`}>
+        <p class="bn-wheel__hub" data-wheel-hub aria-live="polite">{s.pickFamily}</p>
+        {ring.map((r) => (
+          <button type="button" class="bn-wheel__fam" data-fam={r.id} aria-pressed="false" style={`left:${r.x}%;top:${r.y}%`}>
+            {s.families[r.id]}
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <div class="bn-wheel__panel">
+      <h2 class="bn-h2" data-wheel-title>{s.pickFamily}</h2>
+      <div class="bn-wheel__notes" data-wheel-notes role="group" aria-labelledby="bn-h-wheel"></div>
+      <div class="bn-wheel__res" data-wheel-res aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<script>
+  interface Coffee { id: string; name: string; price: string }
+  interface Note { note: string; coffees: Coffee[] }
+  interface Family { id: string; label: string; notes: Note[] }
+  interface WheelData {
+    families: Family[];
+    count: string;
+    title: string;
+    prompt: string;
+    resultsFor: string;
+    pick: string;
+    shop: string;
+    href: string;
+  }
+
+  const view = document.querySelector<HTMLElement>('[data-wheel]');
+  if (view) {
+    const d = JSON.parse(view.dataset.wheel!) as WheelData;
+    const hub = view.querySelector<HTMLElement>('[data-wheel-hub]')!;
+    const title = view.querySelector<HTMLElement>('[data-wheel-title]')!;
+    const notesBox = view.querySelector<HTMLElement>('[data-wheel-notes]')!;
+    const res = view.querySelector<HTMLElement>('[data-wheel-res]')!;
+    const fams = [...view.querySelectorAll<HTMLButtonElement>('[data-fam]')];
+
+    let family: Family | null = null;
+    let note: string | null = null;
+
+    const el = (tag: string, cls: string, text: string) => {
+      const node = document.createElement(tag);
+      node.className = cls;
+      node.textContent = text;
+      return node;
+    };
+
+    const render = () => {
+      for (const b of fams) b.setAttribute('aria-pressed', String(b.dataset.fam === family?.id));
+      hub.textContent = family ? `${family.label} · ${d.count.replace('{n}', String(family.notes.length))}` : d.pick;
+      title.textContent = family ? d.title.replace('{family}', family.label) : d.pick;
+
+      notesBox.replaceChildren();
+      for (const n of family?.notes ?? []) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'bn-wheel__note';
+        b.textContent = n.note;
+        b.dataset.note = n.note;
+        b.setAttribute('aria-pressed', String(n.note === note));
+        notesBox.append(b);
+      }
+
+      res.replaceChildren();
+      const picked = family?.notes.find((n) => n.note === note);
+      if (!picked) {
+        res.append(el('p', 'bn-hint', d.prompt));
+        return;
+      }
+      res.append(el('h3', 'bn-wheel__for', d.resultsFor.replace('{note}', picked.note)));
+      const list = document.createElement('ul');
+      list.className = 'bn-wheel__list';
+      for (const c of picked.coffees) {
+        const li = document.createElement('li');
+        li.className = 'bn-wheel__coffee';
+        const a = document.createElement('a');
+        a.className = 'bn-link';
+        a.textContent = c.name;
+        a.href = `${d.href}${encodeURIComponent(c.id)}`;
+        li.append(a, el('span', 'bn-wheel__price', c.price));
+        list.append(li);
+      }
+      res.append(list);
+    };
+
+    view.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement;
+      const fam = target.closest<HTMLButtonElement>('[data-fam]');
+      const nb = target.closest<HTMLButtonElement>('[data-note]');
+      if (fam) {
+        const next = d.families.find((f) => f.id === fam.dataset.fam) ?? null;
+        note = next?.id === family?.id ? note : null;
+        family = next?.id === family?.id ? null : next;
+        render();
+      } else if (nb && family) {
+        note = nb.dataset.note === note ? null : nb.dataset.note!;
+        render();
+      }
+    });
+
+    render();
+  }
+</script>
+
+<style is:global>
+  .bn-wheel { padding-block: clamp(30px, 5vw, 60px) clamp(60px, 8vw, 100px); }
+  .bn-wheel__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); margin-top: clamp(20px, 3vw, 32px); align-items: center; }
+  .bn-wheel__board { min-width: 0; }
+  .bn-wheel__ring {
+    position: relative; width: min(100%, 420px); aspect-ratio: 1; margin-inline: auto; border-radius: 50%;
+    background: conic-gradient(from -30deg, var(--f0) 0 60deg, var(--f1) 60deg 120deg, var(--f2) 120deg 180deg, var(--f3) 180deg 240deg, var(--f4) 240deg 300deg, var(--f5) 300deg 360deg);
+    border: 1.5px solid var(--esp);
+  }
+  .bn-wheel__hub {
+    position: absolute; inset: 31%; display: grid; place-content: center; padding: 12px; border-radius: 50%;
+    background: var(--paper); border: 1.5px solid var(--esp); text-align: center; font-family: var(--fm); font-size: 13px; font-weight: 700; color: var(--esp);
+  }
+  .bn-wheel__fam {
+    position: absolute; transform: translate(-50%, -50%); min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+    border: 2px solid var(--esp); background: var(--paper); color: var(--esp); font-weight: 700; font-size: 14px; white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+  }
+  .bn-wheel__fam:hover { transform: translate(-50%, -50%) scale(1.06); }
+  .bn-wheel__fam[aria-pressed='true'] { background: var(--esp); color: var(--paper); }
+  .bn-wheel__fam:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+  .bn:lang(ar) .bn-wheel__hub { font-family: var(--fb); font-size: 15px; letter-spacing: 0; }
+  .bn-wheel__panel { display: grid; gap: 18px; min-width: 0; align-content: start; }
+  .bn-wheel__notes { display: flex; flex-wrap: wrap; gap: 8px; min-height: 44px; }
+  .bn-wheel__note {
+    min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line-2); background: var(--paper-2); color: var(--esp);
+    font-size: 14.5px; font-weight: 500;
+  }
+  .bn-wheel__note:hover { border-color: var(--esp); }
+  .bn-wheel__note[aria-pressed='true'] { background: var(--esp); border-color: var(--esp); color: var(--paper); }
+  .bn-wheel__note:focus-visible, .bn-wheel__fam:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+  .bn-wheel__res { min-height: 120px; padding: 20px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); }
+  .bn-wheel__for { font-family: var(--fd); font-weight: var(--fdw); font-size: 1.15rem; margin-bottom: 10px; }
+  .bn-wheel__list { display: grid; gap: 8px; }
+  .bn-wheel__coffee { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; padding-block: 6px; border-bottom: 1px dashed var(--line-2); }
+  .bn-wheel__coffee:last-child { border-bottom: 0; }
+  .bn-wheel__coffee .bn-link { min-height: 44px; }
+  .bn-wheel__price { font-family: var(--fm); font-size: 14px; font-weight: 700; }
+  @media (max-width: 800px) {
+    .bn-wheel__grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bn-wheel__fam { transition: none; }
+    .bn-wheel__fam:hover { transform: translate(-50%, -50%); }
+  }
+</style>
