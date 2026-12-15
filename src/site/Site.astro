@@ -28,6 +28,8 @@ import { photosFor } from '../photo';
 import MapArt from './MapArt.astro';
 import ProductCard from './ProductCard.astro';
 import BrewCalc from './BrewCalc.astro';
+import TasteQuiz from '../features/taste-quiz/TasteQuiz.astro';
+import { strings as quiz } from '../features/taste-quiz/strings';
 
 interface Props { lang: 'en' | 'ar'; }
 const { lang } = Astro.props;
@@ -349,6 +351,7 @@ const stageColors = ['#c9cf9c', '#e8b64a', '#d9531e', '#6b3a22'];
         <p class="bn-kicker" data-rv>{S.kicker}</p>
         <h1 class="bn-ptitle" id="bn-h-shop" tabindex="-1" data-rv>{S.title}</h1>
         <p class="bn-lede" data-rv>{S.intro}</p>
+        <p data-rv><a class="bn-link" href="#/quiz">{quiz[lang].link}<Icon name="arrow" size={18} /></a></p>
       </header>
 
       <div class="bn-wrap bn-shop">
@@ -980,6 +983,8 @@ const stageColors = ['#c9cf9c', '#e8b64a', '#d9531e', '#6b3a22'];
       </div>
     </section>
 
+    <TasteQuiz lang={lang} />
+
     <BrewCalc lang={lang} />
 
     <section class="bn-view" data-view="notfound" aria-labelledby="bn-h-404" hidden>
@@ -1015,6 +1020,7 @@ const stageColors = ['#c9cf9c', '#e8b64a', '#d9531e', '#6b3a22'];
           <ul class="bn-foot__links">
             {origins.slice(0, 6).map((o) => <li><a href={`#/shop?origin=${o}`}>{N.origins[o]}</a></li>)}
             <li><a href="#/subscribe">{t.nav.items[2].label}</a></li>
+            <li><a href="#/quiz">{quiz[lang].footerLink}</a></li>
           </ul>
         </div>
         <div>
