@@ -1,0 +1,293 @@
+---
+// View #/journal: rate a coffee on four points, keep the tastings on this device, see a radar chart per tasting.
+// Record rules and chart geometry live in logic.ts. Storage is guarded in the script.
+import { content, products, type Lang } from '../../site/content';
+import { strings } from './strings';
+import { DIMS, MAX_NOTE } from './logic';
+
+interface Props { lang: Lang; }
+const { lang } = Astro.props;
+const t = content[lang];
+const s = strings[lang];
+const scores = [1, 2, 3, 4, 5];
+
+const data = JSON.stringify({
+  ids: products.map((p) => p.id),
+  dims: DIMS,
+  dimLabels: s.ratings,
+  coffees: Object.fromEntries(products.map((p) => [p.id, t.coffees[p.id].name])),
+  strings: {
+    saved: s.saved,
+    savedOnce: s.savedOnce,
+    removed: s.removed,
+    count: s.count,
+    tastedOn: s.tastedOn,
+    removeLabel: s.removeLabel,
+    chart: s.chart,
+    remove: s.remove,
+    invalid: s.invalid,
+  },
+  storageKey: 'bn-journal',
+});
+---
+
+<section class="bn-view bn-journal" data-view="journal" aria-labelledby="bn-h-journal" data-journal={data} hidden>
+  <header class="bn-wrap bn-phead">
+    <p class="bn-kicker" data-rv>{s.kicker}</p>
+    <h1 class="bn-ptitle" id="bn-h-journal" tabindex="-1" data-rv>{s.title}</h1>
+    <p class="bn-lede" data-rv>{s.lead}</p>
+  </header>
+
+  <div class="bn-wrap bn-journal__grid">
+    <form class="bn-journal__form" data-jr-form novalidate data-rv>
+      <h2 class="bn-h2">{s.form}</h2>
+      <label class="bn-field">
+        <span>{s.coffee}</span>
+        <select class="bn-select" name="coffee" data-jr-coffee>
+          {products.map((p) => <option value={p.id}>{t.coffees[p.id].name}</option>)}
+        </select>
+      </label>
+
+      {DIMS.map((dim) => (
+        <fieldset class="bn-fset bn-journal__rate">
+          <legend>{s.ratings[dim]}</legend>
+          <div class="bn-chips">
+            {scores.map((n) => (
+              <label class="bn-chip bn-chip--radio">
+                <input type="radio" name={dim} value={n} checked={n === 3} aria-label={`${s.ratings[dim]} ${n}`} />
+                <span>{n}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+      <p class="bn-hint">{s.ratingHint}</p>
+
+      <label class="bn-field bn-field--full">
+        <span>{s.note}</span>
+        <textarea name="note" rows="3" maxlength={MAX_NOTE} placeholder={s.notePlaceholder}></textarea>
+      </label>
+
+      <button type="submit" class="bn-btn bn-btn--orange">{s.save}</button>
+      <p class="bn-hint" data-jr-msg aria-live="polite"></p>
+    </form>
+
+    <div class="bn-journal__list">
+      <h2 class="bn-h2">{s.listTitle} <span class="bn-journal__n" data-jr-count></span></h2>
+      <p class="bn-hint" data-jr-empty hidden>{s.empty}</p>
+      <ol class="bn-journal__items" data-jr-items></ol>
+    </div>
+  </div>
+</section>
+
+<script>
+  import {
+    addEntry, axisPoint, cleanNote, localDate, parseEntries, parseScores, polygonPoints, radarValues, removeEntry,
+    type Dim, type Entry,
+  } from './logic';
+
+  interface JournalData {
+    ids: string[];
+    dims: Dim[];
+    dimLabels: Record<Dim, string>;
+    coffees: Record<string, string>;
+    strings: Record<'saved' | 'savedOnce' | 'removed' | 'count' | 'tastedOn' | 'removeLabel' | 'chart' | 'remove' | 'invalid', string>;
+    storageKey: string;
+  }
+
+  const view = document.querySelector<HTMLElement>('[data-journal]');
+  if (view) {
+    const d = JSON.parse(view.dataset.journal!) as JournalData;
+    const form = view.querySelector<HTMLFormElement>('[data-jr-form]')!;
+    const msg = view.querySelector<HTMLElement>('[data-jr-msg]')!;
+    const items = view.querySelector<HTMLOListElement>('[data-jr-items]')!;
+    const empty = view.querySelector<HTMLElement>('[data-jr-empty]')!;
+    const count = view.querySelector<HTMLElement>('[data-jr-count]')!;
+    const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? '');
+
+    const load = (): Entry[] => {
+      try {
+        const raw = window.localStorage.getItem(d.storageKey);
+        return raw ? parseEntries(JSON.parse(raw), d.ids) : [];
+      } catch {
+        return [];
+      }
+    };
+    const save = (list: Entry[]): boolean => {
+      try {
+        window.localStorage.setItem(d.storageKey, JSON.stringify(list));
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    let list = load();
+
+    const svg = (tag: string, attrs: Record<string, string>) => {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+      return node;
+    };
+
+    const radar = (e: Entry) => {
+      const cx = 150, cy = 120, r = 70;
+      const frame = svg('svg', { viewBox: '0 0 300 240', class: 'bn-journal__radar', role: 'img' });
+      const scoreText = Object.fromEntries(d.dims.map((k) => [k, String(e.scores[k])])) as Record<string, string>;
+      frame.setAttribute('aria-label', fill(d.strings.chart, scoreText));
+      for (let level = 1; level <= 5; level++) {
+        frame.append(svg('polygon', { points: polygonPoints([level, level, level, level], cx, cy, r), class: 'bn-journal__ring' }));
+      }
+      d.dims.forEach((_, i) => {
+        const end = axisPoint(i, 5, cx, cy, r);
+        frame.append(svg('line', { x1: String(cx), y1: String(cy), x2: end.x.toFixed(2), y2: end.y.toFixed(2), class: 'bn-journal__axis' }));
+      });
+      frame.append(svg('polygon', { points: polygonPoints(radarValues(e.scores), cx, cy, r), class: 'bn-journal__shape' }));
+      // Labels sit outside the rim: top and bottom centred, left and right anchored to the outside edge.
+      const place = [
+        { x: cx, y: cy - r - 12, anchor: 'middle' },
+        { x: cx + r + 8, y: cy + 4, anchor: 'start' },
+        { x: cx, y: cy + r + 20, anchor: 'middle' },
+        { x: cx - r - 8, y: cy + 4, anchor: 'end' },
+      ];
+      d.dims.forEach((k, i) => {
+        const at = place[i];
+        const text = svg('text', { x: String(at.x), y: String(at.y), class: 'bn-journal__label', 'text-anchor': at.anchor });
+        text.textContent = d.dimLabels[k];
+        frame.append(text);
+      });
+      return frame;
+    };
+
+    const render = () => {
+      items.replaceChildren();
+      empty.hidden = list.length > 0;
+      count.textContent = fill(d.strings.count, { n: String(list.length) });
+      for (const e of list) {
+        const li = document.createElement('li');
+        li.className = 'bn-journal__item';
+        const head = document.createElement('div');
+        head.className = 'bn-journal__head';
+        const name = document.createElement('p');
+        name.className = 'bn-journal__name';
+        name.textContent = d.coffees[e.coffee] ?? e.coffee;
+        const time = document.createElement('time');
+        time.dateTime = e.date;
+        time.textContent = fill(d.strings.tastedOn, { date: e.date });
+        head.append(name, time);
+
+        const body = document.createElement('div');
+        body.className = 'bn-journal__body';
+        const dl = document.createElement('dl');
+        dl.className = 'bn-journal__scores';
+        for (const k of d.dims) {
+          const row = document.createElement('div');
+          const dt = document.createElement('dt');
+          dt.textContent = d.dimLabels[k];
+          const dd = document.createElement('dd');
+          dd.dir = 'ltr';
+          dd.textContent = `${e.scores[k]} / 5`;
+          row.append(dt, dd);
+          dl.append(row);
+        }
+        body.append(radar(e), dl);
+        li.append(head, body);
+
+        if (e.note) {
+          const note = document.createElement('p');
+          note.className = 'bn-journal__note';
+          note.textContent = e.note;
+          li.append(note);
+        }
+
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'bn-textbtn bn-journal__rm';
+        del.dataset.id = e.id;
+        del.textContent = d.strings.remove;
+        del.setAttribute('aria-label', fill(d.strings.removeLabel, { coffee: name.textContent, date: e.date }));
+        li.append(del);
+        items.append(li);
+      }
+    };
+
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(form);
+      const coffee = String(fd.get('coffee') ?? '');
+      const parsed = parseScores({
+        aroma: Number(fd.get('aroma')),
+        acidity: Number(fd.get('acidity')),
+        body: Number(fd.get('body')),
+        sweetness: Number(fd.get('sweetness')),
+      });
+      if (!d.ids.includes(coffee) || !parsed) {
+        msg.textContent = d.strings.invalid;
+        return;
+      }
+      const entry: Entry = {
+        id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
+        coffee,
+        date: localDate(new Date()),
+        scores: parsed,
+        note: cleanNote(fd.get('note')),
+      };
+      list = addEntry(list, entry);
+      const kept = save(list);
+      render();
+      msg.textContent = kept ? d.strings.saved : d.strings.savedOnce;
+      form.querySelector<HTMLTextAreaElement>('textarea')!.value = '';
+      for (const dim of d.dims) form.querySelector<HTMLInputElement>(`input[name="${dim}"][value="3"]`)!.checked = true;
+    });
+
+    items.addEventListener('click', (ev) => {
+      const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-id]');
+      if (!btn) return;
+      list = removeEntry(list, btn.dataset.id!);
+      save(list);
+      render();
+      msg.textContent = d.strings.removed;
+    });
+
+    render();
+  }
+</script>
+
+<style is:global>
+  .bn-journal { padding-block: clamp(30px, 5vw, 60px) clamp(60px, 8vw, 100px); }
+  .bn-journal__grid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(22px, 3vw, 40px); margin-top: clamp(20px, 3vw, 32px); align-items: start; }
+  .bn-journal__form { display: grid; gap: 18px; min-width: 0; padding: clamp(20px, 3vw, 30px); background: var(--paper); border: 1.5px solid var(--esp); border-radius: var(--r); }
+  .bn-journal__form .bn-h2 { margin-bottom: 2px; }
+  .bn-journal__rate { display: grid; gap: 8px; min-width: 0; }
+  .bn-journal__rate legend { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+  .bn-journal .bn-chips { gap: 6px; flex-wrap: nowrap; }
+  .bn-journal .bn-chip > span { min-height: 44px; min-width: 44px; justify-content: center; padding: 0; }
+  .bn-journal textarea { width: 100%; min-height: 84px; padding: 10px 12px; border: 1.5px solid var(--line-2); border-radius: var(--r); background: var(--paper-2); resize: vertical; }
+  .bn-journal textarea:focus-visible, .bn-journal select:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+  .bn-journal__list { display: grid; gap: 16px; min-width: 0; align-content: start; }
+  .bn-journal__n { font-family: var(--fm); font-size: 14px; font-weight: 400; color: var(--mute); }
+  .bn-journal__items { display: grid; gap: 14px; }
+  .bn-journal__item { display: grid; gap: 12px; padding: 18px; background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r); min-width: 0; }
+  .bn-journal__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+  .bn-journal__name { font-family: var(--fd); font-weight: var(--fdw); font-size: 1.15rem; }
+  .bn-journal__head time { font-family: var(--fm); font-size: 13px; color: var(--mute); }
+  .bn-journal__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: center; }
+  .bn-journal__radar { width: 100%; max-width: 250px; height: auto; justify-self: center; }
+  .bn-journal__ring { fill: none; stroke: var(--line-2); stroke-width: 1; }
+  .bn-journal__axis { stroke: var(--line-2); stroke-width: 1; }
+  .bn-journal__shape { fill: rgba(217, 83, 30, 0.28); stroke: var(--orange-2); stroke-width: 2; stroke-linejoin: round; }
+  .bn-journal__label { font-family: var(--fm); font-size: 12px; fill: var(--esp); }
+  .bn-journal__scores { display: grid; gap: 6px; font-size: 14.5px; }
+  .bn-journal__scores > div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dashed var(--line-2); padding-bottom: 4px; }
+  .bn-journal__scores dt { color: var(--mute); }
+  .bn-journal__scores dd { font-family: var(--fm); font-weight: 700; }
+  .bn-journal__note { font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .bn-journal__rm { justify-self: start; min-height: 44px; }
+  .bn-journal [data-jr-empty][hidden], .bn-journal [hidden] { display: none; }
+  @media (max-width: 900px) {
+    .bn-journal__grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 560px) {
+    .bn-journal__body { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
