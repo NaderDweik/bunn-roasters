@@ -43,6 +43,7 @@ export const meta: DemoMeta = {
       'Privacy centre: see, export, restore or delete everything saved on the device',
       'Batch passport: enter a bag\'s batch code for its origin, dates, stamps and your cup score',
       'Recipe share: write a brew recipe and send it by link, so a friend can play its pour timer',
+      'Year in coffee: a recap card of your bags, origins and cups, downloaded as a PNG',
     ],
     ar: [
       'متجر مع تصفية حسب المنشأ والتحميص وطريقة التحضير',
@@ -69,12 +70,13 @@ export const meta: DemoMeta = {
       'مركز الخصوصية: عرض كل ما حُفظ على الجهاز أو تصديره أو استعادته أو حذفه',
       'جواز الدفعة: أدخل رمز الكيس لترى المنشأ والتحميص والاستقرار والأختام وتقييم أكوابك',
       'شارك وصفة: اكتب الجرعة والماء والصبّات، وأرسل الرابط ليتبع صديقك مؤقت الصبّ',
+      'سنتي مع القهوة: بطاقة تلخص أكياس السنة ومصادرها وأكوابها، تنزلها صورة PNG',
     ],
   },
-  views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew', 'quiz', 'wheel', 'journal', 'compare', 'cost', 'gift', 'clock', 'grind', 'roast', 'comfort', 'offline', 'privacy', 'passport', 'recipe'],
+  views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew', 'quiz', 'wheel', 'journal', 'compare', 'cost', 'gift', 'clock', 'grind', 'roast', 'comfort', 'offline', 'privacy', 'passport', 'recipe', 'year'],
   pages: {
-    en: ['Home', 'Shop', 'Subscriptions', 'Story & visit', 'Checkout', 'Taste quiz', 'Flavour wheel', 'Tasting journal', 'Compare coffees', 'Cost per cup', 'Gift box', 'Bean clock', 'Grind guide', 'Roast curve', 'Comfort settings', 'Offline app', 'Privacy centre', 'Batch passport', 'Share a recipe'],
-    ar: ['الرئيسية', 'المتجر', 'الاشتراكات', 'قصتنا وزيارتنا', 'إتمام الطلب', 'اختبار الذوق', 'عجلة النكهات', 'دفتر التذوّق', 'مقارنة القهوات', 'تكلفة الفنجان', 'صندوق الهدايا', 'ساعة الحبوب', 'دليل الطحن', 'منحنى التحميص', 'إعدادات الراحة', 'التطبيق دون إنترنت', 'مركز الخصوصية', 'جواز الدفعة', 'شارك وصفة'],
+    en: ['Home', 'Shop', 'Subscriptions', 'Story & visit', 'Checkout', 'Taste quiz', 'Flavour wheel', 'Tasting journal', 'Compare coffees', 'Cost per cup', 'Gift box', 'Bean clock', 'Grind guide', 'Roast curve', 'Comfort settings', 'Offline app', 'Privacy centre', 'Batch passport', 'Share a recipe', 'Year in coffee'],
+    ar: ['الرئيسية', 'المتجر', 'الاشتراكات', 'قصتنا وزيارتنا', 'إتمام الطلب', 'اختبار الذوق', 'عجلة النكهات', 'دفتر التذوّق', 'مقارنة القهوات', 'تكلفة الفنجان', 'صندوق الهدايا', 'ساعة الحبوب', 'دليل الطحن', 'منحنى التحميص', 'إعدادات الراحة', 'التطبيق دون إنترنت', 'مركز الخصوصية', 'جواز الدفعة', 'شارك وصفة', 'سنتي مع القهوة'],
   },
   palette: [
     { name: { en: 'Espresso', ar: 'إسبريسو' }, hex: '#2a1810' },
