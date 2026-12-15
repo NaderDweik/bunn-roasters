@@ -1,0 +1,150 @@
+---
+// View #/cost: a cafe habit against a cup brewed at home, per cup, per month and per year.
+// Input rules and the arithmetic live in logic.ts; the home cup price comes from compare-coffees/logic.ts.
+import { content, products, recipes, unitPrice, type Lang } from '../../site/content';
+import { pickCup } from '../compare-coffees/logic';
+import { strings } from './strings';
+
+interface Props { lang: Lang; }
+const { lang } = Astro.props;
+const t = content[lang];
+const s = strings[lang];
+
+const coffees = products.map((p) => {
+  const base = unitPrice(p, '250');
+  const cup = pickCup(p.brews, base, (b) => recipes[b as keyof typeof recipes]?.dose);
+  return {
+    id: p.id,
+    name: t.coffees[p.id].name,
+    fils: cup?.fils ?? 0,
+    note: cup ? s.homeNote.replace('{brew}', t.names.brews[cup.brew as keyof typeof t.names.brews]).replace('{grams}', String(cup.grams)) : '',
+  };
+});
+
+const data = JSON.stringify({
+  coffees,
+  jd: t.common.currency,
+  strings: {
+    perCup: s.perCup, perMonth: s.perMonth, perYear: s.perYear, dearer: s.dearer, invalid: s.invalid, summary: s.summary,
+    homeCup: s.homeCup,
+  },
+});
+---
+
+<section class="bn-view bn-cost" data-view="cost" aria-labelledby="bn-h-cost" data-cost={data} hidden>
+  <header class="bn-wrap bn-phead">
+    <p class="bn-kicker" data-rv>{s.kicker}</p>
+    <h1 class="bn-ptitle" id="bn-h-cost" tabindex="-1" data-rv>{s.title}</h1>
+    <p class="bn-lede" data-rv>{s.lead}</p>
+  </header>
+
+  <div class="bn-wrap bn-cost__grid">
+    <form class="bn-cost__form" data-cost-form novalidate data-rv>
+      <label class="bn-field">
+        <span>{s.coffee}</span>
+        <select class="bn-select" name="coffee" data-cost-coffee>
+          {coffees.map((c) => <option value={c.id} selected={c.id === 'weibdeh'}>{c.name}</option>)}
+        </select>
+      </label>
+      <label class="bn-field">
+        <span>{s.cafe}</span>
+        <input type="text" name="cafe" inputmode="decimal" value="2.000" autocomplete="off" aria-describedby="bn-cost-cafeh" />
+        <small class="bn-hint" id="bn-cost-cafeh">{s.cafeHint}</small>
+      </label>
+      <label class="bn-field">
+        <span>{s.cups}</span>
+        <input type="number" name="cups" inputmode="numeric" min="1" max="20" step="1" value="2" />
+      </label>
+    </form>
+
+    <div class="bn-cost__out" aria-live="polite">
+      <p class="bn-cost__summary" data-cost-summary></p>
+      <p class="bn-cost__err" data-cost-err hidden></p>
+      <dl class="bn-cost__stats" data-cost-stats>
+        <div><dt>{s.perCup}</dt><dd dir="ltr" data-cost-cup>—</dd></div>
+        <div><dt>{s.perMonth}</dt><dd dir="ltr" data-cost-month>—</dd></div>
+        <div><dt>{s.perYear}</dt><dd dir="ltr" data-cost-year>—</dd></div>
+      </dl>
+      <p class="bn-hint" data-cost-dearer hidden>{s.dearer}</p>
+      <p class="bn-hint" data-cost-home></p>
+      <p class="bn-hint">{s.monthNote}</p>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { habitSaving, parseCups, parseJD } from './logic';
+
+  interface Coffee { id: string; name: string; fils: number; note: string }
+  interface CostData {
+    coffees: Coffee[];
+    jd: string;
+    strings: { perCup: string; perMonth: string; perYear: string; dearer: string; invalid: string; summary: string; homeCup: string };
+  }
+
+  const view = document.querySelector<HTMLElement>('[data-cost]');
+  if (view) {
+    const d = JSON.parse(view.dataset.cost!) as CostData;
+    const form = view.querySelector<HTMLFormElement>('[data-cost-form]')!;
+    const q = <T extends HTMLElement>(sel: string) => view.querySelector<T>(sel)!;
+    const summary = q<HTMLElement>('[data-cost-summary]');
+    const err = q<HTMLElement>('[data-cost-err]');
+    const cup = q<HTMLElement>('[data-cost-cup]');
+    const month = q<HTMLElement>('[data-cost-month]');
+    const year = q<HTMLElement>('[data-cost-year]');
+    const dearer = q<HTMLElement>('[data-cost-dearer]');
+    const home = q<HTMLElement>('[data-cost-home]');
+    const stats = q<HTMLElement>('[data-cost-stats]');
+
+    const money = (fils: number) => {
+      const v = (Math.abs(fils) / 1000).toFixed(3);
+      return `${fils < 0 ? '−' : ''}${v} ${d.jd}`;
+    };
+    const fill = (str: string, v: Record<string, string>) => str.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? '');
+
+    const render = () => {
+      const coffee = d.coffees.find((c) => c.id === (form.elements.namedItem('coffee') as HTMLSelectElement).value);
+      const cafe = parseJD((form.elements.namedItem('cafe') as HTMLInputElement).value);
+      const cups = parseCups((form.elements.namedItem('cups') as HTMLInputElement).value);
+      const ok = !!coffee && cafe !== null && cups !== null;
+      err.hidden = ok;
+      err.textContent = ok ? '' : d.strings.invalid;
+      stats.hidden = !ok;
+      summary.textContent = '';
+      dearer.hidden = true;
+      home.textContent = coffee ? `${d.strings.homeCup}: ${coffee.name}, ${coffee.note}` : '';
+      if (!ok || !coffee) return;
+
+      const s = habitSaving({ cafeFils: cafe, cupsPerDay: cups, homeFils: coffee.fils });
+      cup.textContent = money(s.perCup);
+      month.textContent = money(s.perMonth);
+      year.textContent = money(s.perYear);
+      summary.textContent = fill(d.strings.summary, { cafe: (cafe / 1000).toFixed(3), home: (coffee.fils / 1000).toFixed(3) });
+      dearer.hidden = s.perCup > 0;
+    };
+
+    form.addEventListener('input', render);
+    form.addEventListener('change', render);
+    form.addEventListener('submit', (e) => e.preventDefault());
+    render();
+  }
+</script>
+
+<style is:global>
+  .bn-cost { padding-block: clamp(30px, 5vw, 60px) clamp(60px, 8vw, 100px); }
+  .bn-cost__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(22px, 3vw, 40px); margin-top: clamp(20px, 3vw, 32px); align-items: start; }
+  .bn-cost__form { display: grid; gap: 18px; min-width: 0; padding: clamp(20px, 3vw, 30px); background: var(--paper); border: 1.5px solid var(--esp); border-radius: var(--r); }
+  .bn-cost__form input[type='number'], .bn-cost__form input[type='text'] { min-height: 48px; }
+  .bn-cost__out { display: grid; gap: 16px; min-width: 0; align-content: start; }
+  .bn-cost__summary { font-size: 17px; line-height: 1.5; }
+  .bn-cost__err { padding: 12px 14px; border-radius: var(--r); background: var(--paper-2); border: 1px solid var(--line-2); color: var(--red); }
+  .bn-cost__err[hidden], .bn-cost [hidden] { display: none; }
+  .bn-cost__stats { display: grid; gap: 10px; }
+  .bn-cost__stats > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 14px; padding: 16px 18px; background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r); }
+  .bn-cost__stats dt { font-size: 15px; color: var(--mute); }
+  .bn-cost__stats dd { font-family: var(--fd); font-size: clamp(1.4rem, 3vw, 1.8rem); line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .bn-cost__stats > div:nth-child(2) dd, .bn-cost__stats > div:nth-child(3) dd { color: var(--orange-2); }
+  @media (max-width: 900px) {
+    .bn-cost__grid { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
