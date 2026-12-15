@@ -36,6 +36,8 @@ import TastingJournal from '../features/tasting-journal/TastingJournal.astro';
 import { strings as journal } from '../features/tasting-journal/strings';
 import DarkRoastToggle from '../features/dark-roast-theme/DarkRoastToggle.astro';
 import CompareCoffees from '../features/compare-coffees/CompareCoffees.astro';
+import CostPerCup from '../features/cost-per-cup/CostPerCup.astro';
+import { strings as cost } from '../features/cost-per-cup/strings';
 import { strings as compare } from '../features/compare-coffees/strings';
 
 interface Props { lang: 'en' | 'ar'; }
@@ -362,6 +364,7 @@ const stageColors = ['#c9cf9c', '#e8b64a', '#d9531e', '#6b3a22'];
           <a class="bn-link" href="#/quiz">{quiz[lang].link}<Icon name="arrow" size={18} /></a>
           <a class="bn-link" href="#/wheel">{wheel[lang].link}<Icon name="arrow" size={18} /></a>
           <a class="bn-link" href="#/compare">{compare[lang].link}<Icon name="arrow" size={18} /></a>
+          <a class="bn-link" href="#/cost">{cost[lang].link}<Icon name="arrow" size={18} /></a>
         </div>
       </header>
 
@@ -1002,6 +1005,8 @@ const stageColors = ['#c9cf9c', '#e8b64a', '#d9531e', '#6b3a22'];
 
     <CompareCoffees lang={lang} />
 
+    <CostPerCup lang={lang} />
+
     <BrewCalc lang={lang} />
 
     <section class="bn-view" data-view="notfound" aria-labelledby="bn-h-404" hidden>
@@ -1041,6 +1046,7 @@ const stageColors = ['#c9cf9c', '#e8b64a', '#d9531e', '#6b3a22'];
             <li><a href="#/wheel">{wheel[lang].footerLink}</a></li>
             <li><a href="#/journal">{journal[lang].footerLink}</a></li>
             <li><a href="#/compare">{compare[lang].footerLink}</a></li>
+            <li><a href="#/cost">{cost[lang].footerLink}</a></li>
           </ul>
         </div>
         <div>
