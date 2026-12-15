@@ -10,4 +10,5 @@ export const toolLinks: ToolLink[] = [
   { hash: '#/year', en: 'Year in coffee', ar: 'سنتي مع القهوة' },
   { hash: '#/sessions', en: 'Tasting sessions', ar: 'جلسات التذوّق' },
   { hash: '#/manage', en: 'My session booking', ar: 'حجز الجلسة' },
+  { hash: '#/desk', en: 'Team sign-in', ar: 'دخول الفريق' },
 ];
