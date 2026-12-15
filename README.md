@@ -2,6 +2,8 @@
 
 Small-batch coffee from Jabal Al-Weibdeh, roasted this week and delivered across Amman.
 
+**Live demo:** [English](https://naderdweik.github.io/bunn-roasters/) · [العربية](https://naderdweik.github.io/bunn-roasters/ar/)
+
 > **Concept project.** Bunn Roasters is a fictional business, not a real client. This site was designed and built as a portfolio piece by Nibnee.
 
 ![Bunn Roasters, English version](screenshots/en.webp)
