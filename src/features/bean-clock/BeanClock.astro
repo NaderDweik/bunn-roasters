@@ -1,0 +1,380 @@
+---
+// View #/clock: a bag's roast date and your pace give its peak window, the day it runs out and the day to reorder.
+// Dates and the basket rules live in logic.ts and site/cart.ts; the peak window comes from the site's freshness rules.
+import { content, products, grinds, weights, type Lang } from '../../site/content';
+import { strings } from './strings';
+
+interface Props { lang: Lang; }
+const { lang } = Astro.props;
+const t = content[lang];
+const s = strings[lang];
+const N = t.names;
+const brewList = ['espresso', 'filter', 'french', 'turkish'] as const;
+
+const coffees = products.map((p) => ({ id: p.id, name: t.coffees[p.id].name, label: p.label, ink: p.ink, brews: p.brews }));
+const data = JSON.stringify({
+  coffees,
+  weights: weights.map((w) => ({ id: w, label: N.weights[w] })),
+  grinds: grinds.map((g) => ({ id: g, label: N.grinds[g] })),
+  brews: brewList.map((b) => ({ id: b, label: N.brews[b] })),
+  strings: s,
+  lang,
+});
+---
+
+<section class="bn-view bn-clock" data-view="clock" aria-labelledby="bn-h-clock" data-clock={data} hidden>
+  <header class="bn-wrap bn-phead">
+    <p class="bn-kicker" data-rv>{s.kicker}</p>
+    <h1 class="bn-ptitle" id="bn-h-clock" tabindex="-1" data-rv>{s.title}</h1>
+    <p class="bn-lede" data-rv>{s.lead}</p>
+  </header>
+
+  <div class="bn-wrap bn-clock__grid">
+    <form class="bn-clock__form" data-clock-form novalidate data-rv>
+      <label class="bn-field">
+        <span>{s.coffee}</span>
+        <select class="bn-select" name="pid">
+          {coffees.map((c) => <option value={c.id} selected={c.id === 'weibdeh'}>{c.name}</option>)}
+        </select>
+      </label>
+      <div class="bn-clock__pair">
+        <label class="bn-field">
+          <span>{s.roast}</span>
+          <input type="date" name="roast" required data-clock-roast />
+        </label>
+        <label class="bn-field">
+          <span>{s.opened}</span>
+          <input type="date" name="opened" required data-clock-opened />
+        </label>
+      </div>
+      <div class="bn-clock__pair">
+        <label class="bn-field">
+          <span>{s.weight}</span>
+          <select class="bn-select" name="w">
+            {weights.map((w) => <option value={w} selected={w === '250'}>{N.weights[w]}</option>)}
+          </select>
+        </label>
+        <label class="bn-field">
+          <span>{s.grind}</span>
+          <select class="bn-select" name="g">
+            {grinds.map((g) => <option value={g} selected={g === 'filter'}>{N.grinds[g]}</option>)}
+          </select>
+        </label>
+      </div>
+      <div class="bn-clock__pair">
+        <label class="bn-field">
+          <span>{s.brew}</span>
+          <select class="bn-select" name="brew">
+            {brewList.map((b) => <option value={b} selected={b === 'filter'}>{N.brews[b]}</option>)}
+          </select>
+        </label>
+        <label class="bn-field">
+          <span>{s.perDay}</span>
+          <input type="number" name="perDay" inputmode="numeric" min="1" max="10" step="1" value="2" aria-describedby="bn-clock-pd" />
+          <small class="bn-hint" id="bn-clock-pd">{s.perDayHint}</small>
+        </label>
+      </div>
+      <p class="bn-hint" data-clock-today></p>
+      <button type="submit" class="bn-btn bn-btn--orange bn-clock__save">{s.save}</button>
+    </form>
+
+    <div class="bn-clock__out">
+      <p class="bn-clock__err" data-clock-err role="alert" hidden></p>
+      <div class="bn-clock__card" data-clock-now aria-live="polite"></div>
+
+      <h2 class="bn-clock__h">{s.listTitle}</h2>
+      <p class="bn-hint" data-clock-empty>{s.noBags}</p>
+      <ol class="bn-clock__list" data-clock-list></ol>
+      <p class="bn-hint" data-clock-full hidden></p>
+      <p class="bn-hint" data-clock-note aria-live="polite"></p>
+      <div class="bn-clock__actions" data-clock-done hidden>
+        <button type="button" class="bn-btn bn-btn--dark bn-btn--sm" data-bn-cart-open>{s.open}</button>
+        <a class="bn-btn bn-btn--orange bn-btn--sm" href="#/checkout">{s.checkout}</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { money, productById, type Lang, type Brew, type Grind, type Weight } from '../../site/content';
+  import { CART_EVENT, mergeCart, readCart, unitOfLine, writeCart, type CartLine } from '../../site/cart';
+  import { bagPlan, BEAN_KEY, checkBag, dayNumber, dayOf, MAX_BAGS, parseBags, phaseOn, type BagInput, type BagProblem, type Phase, type Plan, type SavedBag } from './logic';
+
+  interface ClockData {
+    coffees: { id: string; name: string; label: string; ink: string; brews: Brew[] }[];
+    weights: { id: Weight; label: string }[];
+    grinds: { id: Grind; label: string }[];
+    brews: { id: Brew; label: string }[];
+    strings: Record<string, any>;
+    lang: Lang;
+  }
+
+  const view = document.querySelector<HTMLElement>('[data-clock]');
+  if (view) {
+    const d = JSON.parse(view.dataset.clock!) as ClockData;
+    const s = d.strings;
+    const lang = d.lang;
+    const form = view.querySelector<HTMLFormElement>('[data-clock-form]')!;
+    const q = <T extends HTMLElement>(sel: string) => view.querySelector<T>(sel)!;
+    const err = q<HTMLElement>('[data-clock-err]');
+    const now = q<HTMLElement>('[data-clock-now]');
+    const list = q<HTMLElement>('[data-clock-list]');
+    const empty = q<HTMLElement>('[data-clock-empty]');
+    const full = q<HTMLElement>('[data-clock-full]');
+    const note = q<HTMLElement>('[data-clock-note]');
+    const done = q<HTMLElement>('[data-clock-done]');
+    const todayEl = q<HTMLElement>('[data-clock-today]');
+    const roastIn = q<HTMLInputElement>('[data-clock-roast]');
+    const openedIn = q<HTMLInputElement>('[data-clock-opened]');
+    const fmtDay = (day: string) => {
+      const [y, m, dd] = day.split('-').map(Number);
+      return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(y, m - 1, dd));
+    };
+    const fill = (str: string, v: Record<string, string | number>) => str.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
+    const el = (tag: string, cls?: string, text?: string) => {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text != null) e.textContent = text;
+      return e;
+    };
+    const coffeeName = (pid: string) => d.coffees.find((c) => c.id === pid)?.name ?? pid;
+    const phaseText = (p: Phase, plan: Plan) => {
+      if (p === 'resting') return fill(s.restingOn, { date: fmtDay(plan.bestFrom) });
+      if (p === 'best') return fill(s.bestUntil, { date: fmtDay(plan.bestUntil) });
+      if (p === 'past') return fill(s.past, { date: fmtDay(plan.bestUntil) });
+      return fill(s.empty, { date: fmtDay(plan.runsOut) });
+    };
+    const readStored = (): unknown => {
+      try {
+        return JSON.parse(window.localStorage.getItem(BEAN_KEY) ?? 'null');
+      } catch {
+        return null;
+      }
+    };
+    const writeStored = (bags: SavedBag[]) => {
+      try {
+        window.localStorage.setItem(BEAN_KEY, JSON.stringify(bags));
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const readForm = (): BagInput & { pid: string } => {
+      const v = (n: string) => (form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement).value;
+      return {
+        pid: v('pid'),
+        w: v('w') as Weight,
+        g: v('g') as Grind,
+        roast: v('roast'),
+        opened: v('opened'),
+        brew: v('brew') as Brew,
+        perDay: Number(v('perDay')),
+      };
+    };
+    const problemText = (p: BagProblem) => s.err[p];
+
+    /** a bar from roast (left) to the last cup (right), coloured by phase, with a marker for today */
+    const timeline = (plan: Plan, roast: string, today: string) => {
+      const span = Math.max(1, dayNumber(plan.runsOut) - dayNumber(roast));
+      const pct = (days: number) => `${Math.min(100, Math.max(0, (days / span) * 100))}%`;
+      const restEnd = dayNumber(plan.bestFrom) - dayNumber(roast);
+      const bestEnd = dayNumber(plan.bestUntil) + 1 - dayNumber(roast);
+      const bar = el('span', 'bn-clock__bar');
+      bar.setAttribute('aria-hidden', 'true');
+      const seg = (cls: string, from: number, to: number) => {
+        const i = el('i', `bn-clock__seg ${cls}`);
+        const start = Math.min(span, Math.max(0, from));
+        const end = Math.min(span, Math.max(0, to));
+        i.style.left = pct(start);
+        i.style.width = pct(end - start);
+        return i;
+      };
+      bar.append(seg('is-rest', 0, restEnd), seg('is-best', restEnd, bestEnd), seg('is-past', bestEnd, span));
+      const mark = el('b', 'bn-clock__mark');
+      mark.style.left = pct(dayNumber(today) - dayNumber(roast));
+      bar.append(mark);
+      return bar;
+    };
+
+    const lines = (plan: Plan, today: string, p: Phase) => {
+      const out: string[] = [];
+      out.push(phaseText(p, plan));
+      if (p === 'empty') return out;
+      out.push(dayNumber(plan.reorderBy) <= dayNumber(today)
+        ? fill(s.reorderNow, { date: fmtDay(plan.runsOut) })
+        : fill(s.reorderBy, { date: fmtDay(plan.reorderBy) }));
+      out.push(fill(s.runsOut, { date: fmtDay(plan.runsOut) }));
+      out.push(plan.pastDays > 0 ? fill(s.pastDays, { n: plan.pastDays }) : s.pastNone);
+      return out;
+    };
+
+    const renderNow = () => {
+      const today = dayOf(new Date());
+      todayEl.textContent = fill(s.today, { date: fmtDay(today) });
+      const b = readForm();
+      const p = checkBag(b, today);
+      // an empty roast date is a question, not an error, until the visitor saves
+      const asking = p === 'roast' && !b.roast;
+      err.hidden = !p || asking;
+      err.textContent = p && !asking ? problemText(p) : '';
+      now.replaceChildren();
+      if (asking) {
+        now.append(el('p', 'bn-clock__line', s.needRoast));
+        return;
+      }
+      if (p) return;
+      const plan = bagPlan(b);
+      const phase = phaseOn(plan, today);
+      now.append(el('p', `bn-clock__phase is-${phase}`, s.phase[phase]), timeline(plan, b.roast, today));
+      now.append(...lines(plan, today, phase).map((x) => el('p', 'bn-clock__line', x)));
+    };
+
+    const fillDates = () => {
+      const today = dayOf(new Date());
+      roastIn.max = today;
+      openedIn.max = today;
+      if (!openedIn.value) openedIn.value = today;
+    };
+
+    const renderList = () => {
+      const today = dayOf(new Date());
+      const bags = parseBags(readStored(), today);
+      empty.hidden = bags.length > 0;
+      list.hidden = bags.length === 0;
+      full.hidden = bags.length < MAX_BAGS;
+      full.textContent = fill(s.full, { max: MAX_BAGS });
+      list.replaceChildren(
+        ...bags.map((b) => {
+          const plan = bagPlan(b);
+          const phase = phaseOn(plan, today);
+          const li = el('li', 'bn-clock__bag');
+          const head = el('div', 'bn-clock__bh');
+          const meta = d.coffees.find((c) => c.id === b.pid);
+          const sw = el('i', 'bn-clock__sw');
+          sw.setAttribute('aria-hidden', 'true');
+          sw.style.setProperty('--lab', meta?.label ?? '#2a1810');
+          head.append(sw, el('b', '', coffeeName(b.pid)), el('small', '', `${d.weights.find((w) => w.id === b.w)?.label ?? ''} · ${d.grinds.find((g) => g.id === b.g)?.label ?? ''} · ${d.brews.find((x) => x.id === b.brew)?.label ?? ''}`));
+          li.append(head, el('p', `bn-clock__phase is-${phase}`, s.phase[phase]), timeline(plan, b.roast, today));
+          li.append(...lines(plan, today, phase).map((x) => el('p', 'bn-clock__line', x)));
+          const actions = el('div', 'bn-clock__acts');
+          const add = el('button', 'bn-btn bn-btn--dark bn-btn--sm', s.reorder);
+          add.setAttribute('type', 'button');
+          add.dataset.clockAdd = b.id;
+          const rm = el('button', 'bn-textbtn', s.remove);
+          rm.setAttribute('type', 'button');
+          rm.dataset.clockRm = b.id;
+          actions.append(add, rm);
+          li.append(actions);
+          return li;
+        }),
+      );
+    };
+
+    const refresh = () => {
+      fillDates();
+      renderNow();
+      renderList();
+    };
+
+    form.addEventListener('input', renderNow);
+    form.addEventListener('change', renderNow);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const today = dayOf(new Date());
+      const b = readForm();
+      const p = checkBag(b, today);
+      const field: Record<BagProblem, string> = { pid: 'pid', weight: 'w', grind: 'g', brew: 'brew', roast: 'roast', roastFuture: 'roast', opened: 'opened', perDay: 'perDay' };
+      if (p) {
+        err.hidden = false;
+        err.textContent = problemText(p);
+        q<HTMLElement>(`[name="${field[p]}"]`).focus();
+        return;
+      }
+      const bags = parseBags(readStored(), today);
+      if (bags.length >= MAX_BAGS) {
+        err.hidden = false;
+        err.textContent = fill(s.full, { max: MAX_BAGS });
+        return;
+      }
+      const saved: SavedBag = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, ...b };
+      if (!writeStored([...bags, saved])) {
+        err.hidden = false;
+        err.textContent = s.err.store;
+        return;
+      }
+      note.textContent = s.saved;
+      refresh();
+    });
+
+    list.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement;
+      const rmId = target.closest<HTMLElement>('[data-clock-rm]')?.dataset.clockRm;
+      if (rmId) {
+        writeStored(parseBags(readStored(), dayOf(new Date())).filter((b) => b.id !== rmId));
+        note.textContent = '';
+        refresh();
+        return;
+      }
+      const addId = target.closest<HTMLElement>('[data-clock-add]')?.dataset.clockAdd;
+      if (!addId) return;
+      const b = parseBags(readStored(), dayOf(new Date())).find((x) => x.id === addId);
+      if (!b || !productById(b.pid)) return;
+      const line: CartLine = { pid: b.pid, w: b.w, g: b.g, c: false, f: 0, q: 1 };
+      if (!writeCart(mergeCart(readCart(), [line]))) {
+        note.textContent = s.err.store;
+        return;
+      }
+      window.dispatchEvent(new Event(CART_EVENT));
+      const total = money(unitOfLine(line), lang);
+      note.textContent = fill(s.added, { coffee: coffeeName(b.pid), total });
+      done.hidden = false;
+    });
+
+    window.addEventListener('hashchange', () => {
+      if (location.hash === '#/clock') refresh();
+    });
+    refresh();
+  }
+</script>
+
+<style is:global>
+  .bn-clock { padding-block: clamp(30px, 5vw, 60px) clamp(60px, 8vw, 100px); }
+  .bn-clock__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(22px, 3vw, 40px); margin-top: clamp(20px, 3vw, 32px); align-items: start; }
+  .bn-clock__form { display: grid; gap: 18px; min-width: 0; padding: clamp(20px, 3vw, 30px); background: var(--paper); border: 1.5px solid var(--esp); border-radius: var(--r); }
+  .bn-clock__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .bn-clock .bn-field input[type='date'], .bn-clock .bn-field input[type='number'] { width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid var(--line-2); border-radius: var(--r); background: var(--paper-2); color: var(--esp); font-size: 16px; }
+  .bn-clock__save { justify-self: start; }
+  .bn-clock__out { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; align-content: start; }
+  .bn-clock__err { padding: 12px 14px; border-radius: var(--r); background: var(--paper-2); border: 1px solid var(--line-2); color: var(--red); }
+  .bn-clock__card { display: grid; gap: 10px; min-height: 0; }
+  .bn-clock__card:empty { display: none; }
+  .bn-clock__phase { display: inline-flex; width: fit-content; padding: 4px 12px; border-radius: 999px; border: 1.5px solid var(--esp); font-weight: 600; font-size: 14px; }
+  .bn-clock__phase.is-best { background: var(--orange); color: var(--paper); border-color: var(--orange-2); }
+  .bn-clock__phase.is-empty { background: var(--paper-2); color: var(--mute); }
+  .bn-clock__line { font-size: 15px; line-height: 1.5; }
+  .bn-clock__bar { position: relative; display: block; height: 14px; margin-block: 6px; border-radius: 999px; background: var(--paper-2); border: 1px solid var(--line-2); overflow: visible; }
+  .bn-clock__seg { position: absolute; top: 0; bottom: 0; }
+  .bn-clock__seg.is-rest { background: var(--line-2); border-radius: 999px 0 0 999px; }
+  .bn-clock__seg.is-best { background: var(--orange); }
+  .bn-clock__seg.is-past { background: var(--kraft-3); border-radius: 0 999px 999px 0; }
+  .bn-clock__mark { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-inline-start: -1.5px; background: var(--esp); border-radius: 2px; }
+  .bn-clock__h { font-family: var(--fd); font-weight: var(--fdw); font-size: 1.3rem; }
+  .bn-clock__list { display: grid; gap: 12px; padding: 0; list-style: none; }
+  .bn-clock__bag { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 16px 18px; background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r); }
+  .bn-clock__bh { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .bn-clock__bh b { font-family: var(--fd); font-weight: var(--fdw); font-size: 1.1rem; }
+  .bn-clock__bh small { color: var(--mute); font-size: 13px; }
+  .bn-clock__sw { width: 14px; height: 14px; border-radius: 50%; background: var(--lab); border: 1px solid var(--esp); flex: none; }
+  .bn-clock__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+  .bn-clock__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .bn-clock [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: no-preference) {
+    .bn-clock__bar { transition: none; }
+  }
+  @media (max-width: 900px) {
+    .bn-clock__grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 480px) {
+    .bn-clock__pair { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
