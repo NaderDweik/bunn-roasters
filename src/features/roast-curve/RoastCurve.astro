@@ -1,0 +1,265 @@
+---
+// View #/roast: an illustrative roast drawn as a temperature curve. The player moves a playhead along it, and the stages update as it goes.
+// Temperatures, stage boundaries and readouts live in logic.ts.
+import { content, type Lang } from '../../site/content';
+import { clock, CRACK_END, DROP_AT, STAGE_START } from './logic';
+import { strings } from './strings';
+
+interface Props { lang: Lang; }
+const { lang } = Astro.props;
+const t = content[lang];
+const s = strings[lang];
+const stages = ['drying', 'maillard', 'crack', 'development', 'drop'] as const;
+/** each stage's span in seconds; the drop is a moment, not a span */
+const span: Record<(typeof stages)[number], [number, number]> = {
+  drying: [0, STAGE_START.maillard],
+  maillard: [STAGE_START.maillard, STAGE_START.crack],
+  crack: [STAGE_START.crack, CRACK_END],
+  development: [CRACK_END, DROP_AT],
+  drop: [DROP_AT, DROP_AT],
+};
+const data = JSON.stringify({ strings: s, lang, stages });
+---
+
+<section class="bn-view bn-curve" data-view="roast" aria-labelledby="bn-h-roast" data-curve={data} hidden>
+  <header class="bn-wrap bn-phead">
+    <p class="bn-kicker" data-rv>{s.kicker}</p>
+    <h1 class="bn-ptitle" id="bn-h-roast" tabindex="-1" data-rv>{s.title}</h1>
+    <p class="bn-lede" data-rv>{s.lead}</p>
+  </header>
+
+  <div class="bn-wrap bn-curve__grid">
+    <figure class="bn-curve__fig" data-rv>
+      <svg class="bn-curve__svg" data-roast-svg viewBox="0 0 640 340" role="img" aria-label={s.title} preserveAspectRatio="xMidYMid meet"></svg>
+      <figcaption class="bn-curve__ctl">
+        <button type="button" class="bn-btn bn-btn--dark bn-btn--sm" data-roast-play data-playing="false">{s.play}</button>
+        <button type="button" class="bn-textbtn" data-roast-restart>{s.restart}</button>
+        <label class="bn-curve__scrub">
+          <span class="bn-sr">{s.scrub}</span>
+          <input type="range" dir="ltr" min="0" max="735" step="1" value="0" data-roast-scrub />
+        </label>
+      </figcaption>
+    </figure>
+
+    <div class="bn-curve__read" data-rv>
+      <dl class="bn-curve__stats">
+        <div><dt>{s.stage}</dt><dd data-roast-stage-name>—</dd></div>
+        <div><dt>{s.temp}</dt><dd dir="ltr" data-roast-temp>—</dd></div>
+        <div><dt>{s.rise}</dt><dd data-roast-rise>—</dd></div>
+      </dl>
+      <p class="bn-curve__text" data-roast-text></p>
+      <p class="bn-hint" data-roast-stage-live aria-live="polite"></p>
+      <p class="bn-hint" data-roast-dev hidden></p>
+      <p class="bn-hint" data-roast-reduced hidden>{s.reduced}</p>
+    </div>
+  </div>
+
+  <section class="bn-wrap bn-curve__stages" aria-label={s.stage} data-rv>
+    <ol class="bn-curve__list">
+      {stages.map((st) => (
+        <li data-roast-item={st}>
+          <b>{s.stageNames[st]}</b>
+          <small>{st === 'drop' ? s.dropLabel.replace('{t}', clock(DROP_AT)) : s.stageTime.replace('{from}', clock(span[st][0])).replace('{to}', clock(span[st][1]))}</small>
+          <span>{s.stageText[st]}</span>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <div class="bn-wrap bn-curve__next" data-rv>
+    <p>{s.lighter}</p>
+    <a class="bn-link" href="#/shop?roast=medium">{s.seeMedium}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <p class="bn-hint">{s.note}</p>
+  </div>
+</section>
+
+<script>
+  import { type Lang } from '../../site/content';
+  import { clock, clampTime, CRACK_END, developmentOf, DROP_AT, PROFILE, riseAt, STAGE_START, stageAt, TEMP_MAX, TEMP_MIN, tempAt, type Stage } from './logic';
+
+  interface RoastData {
+    strings: Record<string, any>;
+    lang: Lang;
+    stages: Stage[];
+  }
+
+  const view = document.querySelector<HTMLElement>('[data-curve]');
+  if (view) {
+    const d = JSON.parse(view.dataset.curve!) as RoastData;
+    const s = d.strings;
+    const lang = d.lang;
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const W = 640;
+    const H = 340;
+    const PAD = { l: 56, r: 22, t: 22, b: 44 };
+    const plotW = W - PAD.l - PAD.r;
+    const plotH = H - PAD.t - PAD.b;
+    const xOf = (sec: number) => PAD.l + (sec / DROP_AT) * plotW;
+    const yOf = (c: number) => PAD.t + ((TEMP_MAX - c) / (TEMP_MAX - TEMP_MIN)) * plotH;
+    const svg = view.querySelector<SVGSVGElement>('[data-roast-svg]')!;
+    const scrub = view.querySelector<HTMLInputElement>('[data-roast-scrub]')!;
+    const play = view.querySelector<HTMLButtonElement>('[data-roast-play]')!;
+    const q = <T extends Element = HTMLElement>(sel: string) => view.querySelector<T>(sel)!;
+    const fill = (str: string, v: Record<string, string | number>) => str.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
+    const mk = (tag: string, attrs: Record<string, string | number>, cls?: string) => {
+      const e = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+      if (cls) e.setAttribute('class', cls);
+      return e;
+    };
+
+    // static parts: grid, time labels, the first crack band, the drop line and the full profile
+    const frame: Element[] = [];
+    for (const c of [100, 150, 200]) {
+      frame.push(mk('line', { x1: PAD.l, x2: W - PAD.r, y1: yOf(c), y2: yOf(c) }, 'bn-curve__grid'));
+      const tx = mk('text', { x: PAD.l - 10, y: yOf(c) + 4, 'text-anchor': 'end' }, 'bn-curve__tick');
+      tx.textContent = `${c}°`;
+      frame.push(tx);
+    }
+    for (let m = 0; m <= 12; m += 2) {
+      const tx = mk('text', { x: xOf(m * 60), y: H - PAD.b + 22, 'text-anchor': 'middle' }, 'bn-curve__tick');
+      tx.textContent = `${m}:00`;
+      frame.push(tx);
+    }
+    frame.push(mk('rect', { x: xOf(STAGE_START.crack), y: PAD.t, width: xOf(CRACK_END) - xOf(STAGE_START.crack), height: plotH }, 'bn-curve__band'));
+    frame.push(mk('line', { x1: xOf(DROP_AT), x2: xOf(DROP_AT), y1: PAD.t, y2: PAD.t + plotH }, 'bn-curve__drop'));
+    const dropTxt = mk('text', { x: xOf(DROP_AT) - 6, y: PAD.t + 14, 'text-anchor': 'end' }, 'bn-curve__tick');
+    dropTxt.textContent = fill(s.dropLabel, { t: clock(DROP_AT) });
+    frame.push(dropTxt);
+    const curve = PROFILE.map((p) => `${xOf(p.t).toFixed(1)},${yOf(p.c).toFixed(1)}`).join(' ');
+    frame.push(mk('polyline', { points: curve, fill: 'none' }, 'bn-curve__ghost'));
+    const done = mk('polyline', { points: '', fill: 'none' }, 'bn-curve__done');
+    const head = mk('line', { x1: 0, x2: 0, y1: PAD.t, y2: PAD.t + plotH }, 'bn-curve__head');
+    const dot = mk('circle', { cx: 0, cy: 0, r: 7 }, 'bn-curve__dot');
+    svg.replaceChildren(...frame, done, head, dot);
+
+    let t = 0;
+    let timer = 0;
+    let raf = 0;
+    let last = 0;
+    let lastStage: Stage | '' = '';
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const SPEED = 10;
+    const STEP = 30;
+
+    const draw = () => {
+      const x = xOf(t);
+      const c = tempAt(t);
+      const pts = PROFILE.filter((p) => p.t < t).map((p) => `${xOf(p.t).toFixed(1)},${yOf(p.c).toFixed(1)}`);
+      pts.push(`${x.toFixed(1)},${yOf(c).toFixed(1)}`);
+      done.setAttribute('points', pts.join(' '));
+      head.setAttribute('x1', x.toFixed(1));
+      head.setAttribute('x2', x.toFixed(1));
+      dot.setAttribute('cx', x.toFixed(1));
+      dot.setAttribute('cy', yOf(c).toFixed(1));
+      scrub.value = String(Math.round(t));
+      const st = stageAt(t);
+      const rise = riseAt(t);
+      q('[data-roast-stage-name]').textContent = s.stageNames[st];
+      q('[data-roast-temp]').textContent = `${Math.round(c)} °C`;
+      q('[data-roast-rise]').textContent = rise >= 1 ? fill(s.rate, { n: Math.round(rise) }) : s.flat;
+      q('[data-roast-text]').textContent = s.stageText[st];
+      scrub.setAttribute('aria-valuetext', `${clock(t)}, ${Math.round(c)} °C, ${s.stageNames[st]}`);
+      view.querySelectorAll('[data-roast-item]').forEach((li) => li.classList.toggle('is-now', li.getAttribute('data-roast-item') === st));
+      if (st !== lastStage) {
+        lastStage = st;
+        q('[data-roast-stage-live]').textContent = `${s.stageNames[st]}, ${Math.round(c)} °C`;
+      }
+      const dev = developmentOf();
+      const devEl = q('[data-roast-dev]');
+      devEl.hidden = t < DROP_AT;
+      devEl.textContent = fill(s.devSummary, { dev: clock(dev.fromCrackSec), total: clock(DROP_AT), share: dev.share });
+    };
+
+    const stop = () => {
+      cancelAnimationFrame(raf);
+      window.clearInterval(timer);
+      play.dataset.playing = 'false';
+      play.textContent = s.play;
+    };
+    const frameTick = (now: number) => {
+      const dt = last ? (now - last) / 1000 : 0;
+      last = now;
+      t = clampTime(t + dt * SPEED);
+      draw();
+      if (t >= DROP_AT) return stop();
+      raf = requestAnimationFrame(frameTick);
+    };
+    const start = () => {
+      if (t >= DROP_AT) t = 0;
+      play.dataset.playing = 'true';
+      play.textContent = s.pause;
+      if (motionQuery.matches) {
+        timer = window.setInterval(() => {
+          t = clampTime(t + STEP);
+          draw();
+          if (t >= DROP_AT) stop();
+        }, 1000);
+      } else {
+        last = 0;
+        raf = requestAnimationFrame(frameTick);
+      }
+    };
+
+    play.addEventListener('click', () => {
+      if (play.dataset.playing === 'true') stop();
+      else start();
+    });
+    q('[data-roast-restart]').addEventListener('click', () => {
+      stop();
+      t = 0;
+      draw();
+    });
+    scrub.addEventListener('input', () => {
+      stop();
+      t = clampTime(Number(scrub.value));
+      draw();
+    });
+    window.addEventListener('hashchange', () => {
+      if (location.hash !== '#/roast') stop();
+    });
+    const showReduced = () => { q('[data-roast-reduced]').hidden = !motionQuery.matches; };
+    showReduced();
+    motionQuery.addEventListener('change', () => { stop(); showReduced(); });
+    draw();
+  }
+</script>
+
+<style is:global>
+  .bn-curve { padding-block: clamp(30px, 5vw, 60px) clamp(60px, 8vw, 100px); }
+  .bn-curve__grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(22px, 3vw, 40px); margin-top: clamp(20px, 3vw, 32px); align-items: start; }
+  .bn-curve__fig { margin: 0; display: grid; gap: 14px; min-width: 0; padding: clamp(14px, 2vw, 22px); background: var(--paper); border: 1.5px solid var(--esp); border-radius: var(--r); }
+  .bn-curve__svg { width: 100%; height: auto; display: block; }
+  .bn-curve__grid { stroke: var(--line-2); stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+  .bn-curve__tick { font-family: var(--fm); font-size: 13px; fill: var(--mute); }
+  .bn-curve__band { fill: var(--orange); fill-opacity: 0.18; }
+  .bn-curve__drop { stroke: var(--esp); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+  .bn-curve__ghost { stroke: var(--esp); stroke-width: 2; stroke-opacity: 0.3; vector-effect: non-scaling-stroke; }
+  .bn-curve__done { stroke: var(--orange); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .bn-curve__head { stroke: var(--esp); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .bn-curve__dot { fill: var(--orange); stroke: var(--paper); stroke-width: 2; vector-effect: non-scaling-stroke; }
+  .bn-curve__ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+  .bn-curve__scrub { flex: 1 1 220px; min-width: 0; }
+  .bn-curve__scrub input { width: 100%; min-height: 44px; accent-color: var(--orange); }
+  .bn-curve__read { display: grid; gap: 14px; min-width: 0; align-content: start; }
+  .bn-curve__stats { display: grid; gap: 10px; }
+  .bn-curve__stats > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 14px; padding: 14px 18px; background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r); }
+  .bn-curve__stats dt { font-size: 15px; color: var(--mute); }
+  .bn-curve__stats dd { font-family: var(--fd); font-size: clamp(1.25rem, 2.6vw, 1.6rem); line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .bn-curve__text { font-size: 17px; line-height: 1.55; }
+  .bn-curve__stages { margin-top: clamp(30px, 5vw, 50px); }
+  .bn-curve__list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; padding: 0; list-style: none; counter-reset: st; }
+  .bn-curve__list li { display: grid; gap: 4px; align-content: start; padding: 16px; background: var(--paper); border: 1.5px solid var(--line-2); border-radius: var(--r); }
+  .bn-curve__list li.is-now { border-color: var(--orange); box-shadow: inset 0 0 0 1px var(--orange); }
+  .bn-curve__list b { font-family: var(--fd); font-weight: var(--fdw); font-size: 1.1rem; }
+  .bn-curve__list small { font-family: var(--fm); font-size: 12px; color: var(--mute); }
+  .bn-curve__list span { font-size: 15px; line-height: 1.5; }
+  .bn-curve__next { display: grid; gap: 12px; margin-top: clamp(24px, 4vw, 40px); }
+  .bn-curve [hidden] { display: none !important; }
+  @media (max-width: 900px) {
+    .bn-curve__grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 760px) {
+    .bn-curve__list { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
