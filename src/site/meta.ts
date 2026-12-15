@@ -31,6 +31,7 @@ export const meta: DemoMeta = {
       'Flavour wheel: tap a note to see which coffees have it',
       'Tasting journal with a radar chart for every cup, kept on this device',
       'Dark roast mode that follows the device and is remembered',
+      'Compare up to three coffees: roast, origin, process, altitude and cup price',
     ],
     ar: [
       'متجر مع تصفية حسب المنشأ والتحميص وطريقة التحضير',
@@ -45,12 +46,13 @@ export const meta: DemoMeta = {
       'عجلة نكهات: اضغط على ملاحظة لترى القهوات التي تحملها',
       'دفتر تذوّق مع مخطط رادار لكل فنجان، محفوظ على هذا الجهاز',
       'وضع تحميص غامق يتبع جهازك ويتذكر اختيارك',
+      'مقارنة حتى ثلاث قهوات: التحميص والمنشأ والمعالجة والارتفاع وسعر الفنجان',
     ],
   },
-  views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew', 'quiz', 'wheel', 'journal'],
+  views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew', 'quiz', 'wheel', 'journal', 'compare'],
   pages: {
-    en: ['Home', 'Shop', 'Subscriptions', 'Story & visit', 'Checkout', 'Taste quiz', 'Flavour wheel', 'Tasting journal'],
-    ar: ['الرئيسية', 'المتجر', 'الاشتراكات', 'قصتنا وزيارتنا', 'إتمام الطلب', 'اختبار الذوق', 'عجلة النكهات', 'دفتر التذوّق'],
+    en: ['Home', 'Shop', 'Subscriptions', 'Story & visit', 'Checkout', 'Taste quiz', 'Flavour wheel', 'Tasting journal', 'Compare coffees'],
+    ar: ['الرئيسية', 'المتجر', 'الاشتراكات', 'قصتنا وزيارتنا', 'إتمام الطلب', 'اختبار الذوق', 'عجلة النكهات', 'دفتر التذوّق', 'مقارنة القهوات'],
   },
   palette: [
     { name: { en: 'Espresso', ar: 'إسبريسو' }, hex: '#2a1810' },
