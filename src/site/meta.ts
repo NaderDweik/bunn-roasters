@@ -41,6 +41,7 @@ export const meta: DemoMeta = {
       'Comfort settings: text size, stronger contrast, a plain font and reduced motion',
       'Installable app that opens without a connection',
       'Privacy centre: see, export, restore or delete everything saved on the device',
+      'Batch passport: enter a bag\'s batch code for its origin, dates, stamps and your cup score',
     ],
     ar: [
       'متجر مع تصفية حسب المنشأ والتحميص وطريقة التحضير',
@@ -65,12 +66,13 @@ export const meta: DemoMeta = {
       'إعدادات الراحة: حجم النص وتباين أقوى وخط بسيط وحركة أقل',
       'تطبيق قابل للتثبيت يفتح دون إنترنت',
       'مركز الخصوصية: عرض كل ما حُفظ على الجهاز أو تصديره أو استعادته أو حذفه',
+      'جواز الدفعة: أدخل رمز الكيس لترى المنشأ والتحميص والاستقرار والأختام وتقييم أكوابك',
     ],
   },
-  views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew', 'quiz', 'wheel', 'journal', 'compare', 'cost', 'gift', 'clock', 'grind', 'roast', 'comfort', 'offline', 'privacy'],
+  views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew', 'quiz', 'wheel', 'journal', 'compare', 'cost', 'gift', 'clock', 'grind', 'roast', 'comfort', 'offline', 'privacy', 'passport'],
   pages: {
-    en: ['Home', 'Shop', 'Subscriptions', 'Story & visit', 'Checkout', 'Taste quiz', 'Flavour wheel', 'Tasting journal', 'Compare coffees', 'Cost per cup', 'Gift box', 'Bean clock', 'Grind guide', 'Roast curve', 'Comfort settings', 'Offline app', 'Privacy centre'],
-    ar: ['الرئيسية', 'المتجر', 'الاشتراكات', 'قصتنا وزيارتنا', 'إتمام الطلب', 'اختبار الذوق', 'عجلة النكهات', 'دفتر التذوّق', 'مقارنة القهوات', 'تكلفة الفنجان', 'صندوق الهدايا', 'ساعة الحبوب', 'دليل الطحن', 'منحنى التحميص', 'إعدادات الراحة', 'التطبيق دون إنترنت', 'مركز الخصوصية'],
+    en: ['Home', 'Shop', 'Subscriptions', 'Story & visit', 'Checkout', 'Taste quiz', 'Flavour wheel', 'Tasting journal', 'Compare coffees', 'Cost per cup', 'Gift box', 'Bean clock', 'Grind guide', 'Roast curve', 'Comfort settings', 'Offline app', 'Privacy centre', 'Batch passport'],
+    ar: ['الرئيسية', 'المتجر', 'الاشتراكات', 'قصتنا وزيارتنا', 'إتمام الطلب', 'اختبار الذوق', 'عجلة النكهات', 'دفتر التذوّق', 'مقارنة القهوات', 'تكلفة الفنجان', 'صندوق الهدايا', 'ساعة الحبوب', 'دليل الطحن', 'منحنى التحميص', 'إعدادات الراحة', 'التطبيق دون إنترنت', 'مركز الخصوصية', 'جواز الدفعة'],
   },
   palette: [
     { name: { en: 'Espresso', ar: 'إسبريسو' }, hex: '#2a1810' },
