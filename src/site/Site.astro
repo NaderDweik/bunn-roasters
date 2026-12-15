@@ -43,6 +43,8 @@ import GiftBox from '../features/gift-box/GiftBox.astro';
 import { strings as gift } from '../features/gift-box/strings';
 import BeanClock from '../features/bean-clock/BeanClock.astro';
 import { strings as clock } from '../features/bean-clock/strings';
+import GrindDial from '../features/grind-dial/GrindDial.astro';
+import { strings as grind } from '../features/grind-dial/strings';
 
 interface Props { lang: 'en' | 'ar'; }
 const { lang } = Astro.props;
@@ -371,6 +373,7 @@ const stageColors = ['#c9cf9c', '#e8b64a', '#d9531e', '#6b3a22'];
           <a class="bn-link" href="#/cost">{cost[lang].link}<Icon name="arrow" size={18} /></a>
           <a class="bn-link" href="#/gift">{gift[lang].link}<Icon name="arrow" size={18} /></a>
           <a class="bn-link" href="#/clock">{clock[lang].link}<Icon name="arrow" size={18} /></a>
+          <a class="bn-link" href="#/grind">{grind[lang].link}<Icon name="arrow" size={18} /></a>
         </div>
       </header>
 
@@ -1017,6 +1020,8 @@ const stageColors = ['#c9cf9c', '#e8b64a', '#d9531e', '#6b3a22'];
 
     <BeanClock lang={lang} />
 
+    <GrindDial lang={lang} />
+
     <BrewCalc lang={lang} />
 
     <section class="bn-view" data-view="notfound" aria-labelledby="bn-h-404" hidden>
@@ -1059,6 +1064,7 @@ const stageColors = ['#c9cf9c', '#e8b64a', '#d9531e', '#6b3a22'];
             <li><a href="#/cost">{cost[lang].footerLink}</a></li>
             <li><a href="#/gift">{gift[lang].footerLink}</a></li>
             <li><a href="#/clock">{clock[lang].footerLink}</a></li>
+            <li><a href="#/grind">{grind[lang].footerLink}</a></li>
           </ul>
         </div>
         <div>
