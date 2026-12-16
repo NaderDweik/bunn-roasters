@@ -1,0 +1,46 @@
+const en = {
+  kicker: 'Flavour wheel',
+  title: 'Follow the flavour around the wheel',
+  lead: 'Pick a family, then a note, to see which of our coffees carry it. Every note comes from a coffee in the shop.',
+  link: 'Explore the flavour wheel',
+  footerLink: 'Flavour wheel',
+  families: {
+    floral: 'Floral',
+    citrus: 'Citrus',
+    fruit: 'Fruit',
+    sweet: 'Sweet',
+    cocoa: 'Cocoa & nuts',
+    spice: 'Spice & wood',
+  },
+  pickFamily: 'Pick a family',
+  notesCount: '{n} notes',
+  notesTitle: 'Notes in {family}',
+  prompt: 'Tap a note to see which coffees have it.',
+  resultsFor: 'Coffees with {note}',
+  shop: 'See this coffee',
+};
+
+export const strings: { en: typeof en; ar: typeof en } = {
+  en,
+  ar: {
+    kicker: 'عجلة النكهات',
+    title: 'تذوّق طريقك عبر العجلة',
+    lead: 'اختر عائلة نكهة ثم ملاحظة لترى القهوات التي تحملها. كل ملاحظة هنا مأخوذة من قهوة موجودة في متجرنا.',
+    link: 'استكشف عجلة النكهات',
+    footerLink: 'عجلة النكهات',
+    families: {
+      floral: 'زهرية',
+      citrus: 'حمضيات',
+      fruit: 'فاكهية',
+      sweet: 'حلوة',
+      cocoa: 'كاكاو ومكسرات',
+      spice: 'بهارات وخشب',
+    },
+    pickFamily: 'اختر عائلة',
+    notesCount: '{n} ملاحظات',
+    notesTitle: 'ملاحظات من عائلة {family}',
+    prompt: 'اضغط على ملاحظة لترى القهوات التي تحملها.',
+    resultsFor: 'القهوات التي فيها {note}',
+    shop: 'عرض هذه القهوة',
+  },
+};
