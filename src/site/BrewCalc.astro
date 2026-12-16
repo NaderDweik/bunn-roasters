@@ -2,6 +2,7 @@
 // Brew ratio calculator and timer, mounted as the #/brew view. Logic lives in brew-calc.ts.
 import { content, type Lang } from './content';
 import Icon from './Icon.astro';
+import { strings as journal } from '../features/tasting-journal/strings';
 
 interface Props { lang: Lang; }
 const { lang } = Astro.props;
@@ -66,6 +67,7 @@ const methods = ['espresso', 'filter', 'french', 'turkish'] as const;
 
       <p class="bn-brewc__tip"><Icon name="drop" size={16} />{C.tip}</p>
       <a class="bn-link" data-bc-shop href="#/shop">{C.shopCta}<Icon name="arrow" size={18} /></a>
+      <a class="bn-link" href="#/journal">{journal[lang].link}<Icon name="arrow" size={18} /></a>
     </div>
   </div>
 </section>

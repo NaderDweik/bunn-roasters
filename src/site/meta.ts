@@ -29,6 +29,7 @@ export const meta: DemoMeta = {
       'Brew ratio calculator with a timer for each method',
       'Five-question taste quiz that matches three coffees',
       'Flavour wheel: tap a note to see which coffees have it',
+      'Tasting journal with a radar chart for every cup, kept on this device',
     ],
     ar: [
       'متجر مع تصفية حسب المنشأ والتحميص وطريقة التحضير',
@@ -41,12 +42,13 @@ export const meta: DemoMeta = {
       'حاسبة نسبة التحضير مع مؤقت لكل طريقة',
       'اختبار ذوق من خمسة أسئلة يطابقك مع ثلاث قهوات',
       'عجلة نكهات: اضغط على ملاحظة لترى القهوات التي تحملها',
+      'دفتر تذوّق مع مخطط رادار لكل فنجان، محفوظ على هذا الجهاز',
     ],
   },
-  views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew', 'quiz', 'wheel'],
+  views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew', 'quiz', 'wheel', 'journal'],
   pages: {
-    en: ['Home', 'Shop', 'Subscriptions', 'Story & visit', 'Checkout', 'Taste quiz', 'Flavour wheel'],
-    ar: ['الرئيسية', 'المتجر', 'الاشتراكات', 'قصتنا وزيارتنا', 'إتمام الطلب', 'اختبار الذوق', 'عجلة النكهات'],
+    en: ['Home', 'Shop', 'Subscriptions', 'Story & visit', 'Checkout', 'Taste quiz', 'Flavour wheel', 'Tasting journal'],
+    ar: ['الرئيسية', 'المتجر', 'الاشتراكات', 'قصتنا وزيارتنا', 'إتمام الطلب', 'اختبار الذوق', 'عجلة النكهات', 'دفتر التذوّق'],
   },
   palette: [
     { name: { en: 'Espresso', ar: 'إسبريسو' }, hex: '#2a1810' },
