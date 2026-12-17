@@ -34,6 +34,7 @@ import FlavourWheel from '../features/flavour-wheel/FlavourWheel.astro';
 import { strings as wheel } from '../features/flavour-wheel/strings';
 import TastingJournal from '../features/tasting-journal/TastingJournal.astro';
 import { strings as journal } from '../features/tasting-journal/strings';
+import DarkRoastToggle from '../features/dark-roast-theme/DarkRoastToggle.astro';
 
 interface Props { lang: 'en' | 'ar'; }
 const { lang } = Astro.props;
@@ -1054,6 +1055,7 @@ const stageColors = ['#c9cf9c', '#e8b64a', '#d9531e', '#6b3a22'];
       </div>
       <div class="bn-foot__bar">
         <p>{t.footer.rights}</p>
+        <DarkRoastToggle lang={lang} />
         <button type="button" class="bn-textbtn" data-bn-top><Icon name="up" size={16} />{t.footer.top}</button>
       </div>
     </div>
