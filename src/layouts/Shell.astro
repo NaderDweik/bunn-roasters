@@ -23,6 +23,8 @@ const icon = `data:image/svg+xml,${encodeURIComponent(mark)}`;
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href={meta.fontsUrl} />
+    <!-- Dark roast theme: set before the first paint. Same rule as logic.ts (effectiveTheme). -->
+    <script is:inline>(function(){try{var s=localStorage.getItem('bn-theme');var d=matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.bnTheme=(s==='dark'||s==='light')?s:(d?'dark':'light');}catch(e){}})();</script>
   </head>
   <body>
     <slot />

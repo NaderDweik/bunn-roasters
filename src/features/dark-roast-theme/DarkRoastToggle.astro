@@ -1,0 +1,130 @@
+---
+// Dark roast switch for the footer. It follows the device until the visitor chooses, then remembers the choice.
+// The theme is set on <html data-bn-theme> by the inline script in Shell.astro before the first paint.
+import { strings } from './strings';
+import type { Lang } from '../../site/content';
+
+interface Props { lang: Lang; }
+const { lang } = Astro.props;
+const s = strings[lang];
+---
+
+<button type="button" class="bn-theme" role="switch" aria-checked="false" title={s.hint} data-bn-theme-toggle data-on={s.on} data-off={s.off}>
+  <span class="bn-theme__dot" aria-hidden="true"></span>
+  <span class="bn-theme__label">{s.label}</span>
+  <span class="bn-theme__state" data-bn-theme-state>{s.off}</span>
+</button>
+
+<script>
+  import { THEME_KEY, effectiveTheme, nextStored, parseStored } from './logic';
+
+  const root = document.documentElement;
+  const btn = document.querySelector<HTMLButtonElement>('[data-bn-theme-toggle]');
+  const state = document.querySelector<HTMLElement>('[data-bn-theme-state]');
+  const media = window.matchMedia('(prefers-color-scheme: dark)');
+
+  const read = () => {
+    try {
+      return parseStored(window.localStorage.getItem(THEME_KEY));
+    } catch {
+      return null;
+    }
+  };
+
+  const apply = () => {
+    const theme = effectiveTheme(read(), media.matches);
+    root.dataset.bnTheme = theme;
+    if (btn && state) {
+      const dark = theme === 'dark';
+      btn.setAttribute('aria-checked', String(dark));
+      state.textContent = dark ? btn.dataset.on ?? '' : btn.dataset.off ?? '';
+    }
+  };
+
+  btn?.addEventListener('click', () => {
+    const next = nextStored(effectiveTheme(read(), media.matches), media.matches);
+    try {
+      if (next) window.localStorage.setItem(THEME_KEY, next);
+      else window.localStorage.removeItem(THEME_KEY);
+    } catch {
+      /* storage unavailable: the switch still works for this visit */
+    }
+    root.dataset.bnTheme = next ?? (media.matches ? 'dark' : 'light');
+    apply();
+  });
+
+  media.addEventListener('change', apply);
+  apply();
+</script>
+
+<style is:global>
+  .bn-theme {
+    display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+    border: 1.5px solid currentColor; background: transparent; color: inherit; font-size: 13.5px; font-weight: 600;
+  }
+  .bn-theme:hover { background: rgba(231, 214, 184, 0.08); }
+  .bn-theme:focus-visible { outline: 3px solid #f0a274; outline-offset: 3px; }
+  .bn-theme__dot { position: relative; width: 30px; height: 18px; border-radius: 999px; background: #5a3a28; flex: none; transition: background-color 0.2s ease; }
+  .bn-theme__dot::after {
+    content: ''; position: absolute; top: 3px; inset-inline-start: 3px; width: 12px; height: 12px; border-radius: 50%;
+    background: #f6eddc; transition: transform 0.2s ease;
+  }
+  .bn-theme[aria-checked='true'] .bn-theme__dot { background: #d9531e; }
+  .bn-theme[aria-checked='true'] .bn-theme__dot::after { transform: translateX(12px); }
+  [dir='rtl'] .bn-theme[aria-checked='true'] .bn-theme__dot::after { transform: translateX(-12px); }
+  .bn-theme__state { font-family: var(--fm, monospace); font-size: 12.5px; min-width: 2.5em; text-align: start; }
+  @media (prefers-reduced-motion: reduce) {
+    .bn-theme__dot, .bn-theme__dot::after { transition: none; }
+  }
+
+  /* Dark roast: the palette is inverted for the page and text. Surfaces that are dark in the light theme
+     (footer, sub-band, roast and plan panels) stay dark, so their light text keeps its contrast. */
+  :root[data-bn-theme='dark'] { color-scheme: dark; }
+  :root[data-bn-theme='dark'] body:has(.bn) { background: #1b120d; }
+  :root[data-bn-theme='dark'] .bn {
+    --kraft: #1b120d;
+    --kraft-2: #241913;
+    --kraft-3: #33251b;
+    --paper: #261b14;
+    --paper-2: #2f221a;
+    --esp: #f2e4cc;
+    --esp-2: #e2cfb2;
+    --esp-3: #c9b293;
+    --mute: #c2ab91;
+    --line: rgba(242, 228, 204, 0.16);
+    --line-2: rgba(242, 228, 204, 0.34);
+    --orange: #e8683b;
+    --orange-2: #d9531e;
+    --green: #a6bd74;
+    --green-2: #2f3722;
+    --red: #ff9a8f;
+  }
+  :root[data-bn-theme='dark'] .bn-head__in { background: rgba(27, 18, 13, 0.94); }
+  :root[data-bn-theme='dark'] .bn-brandlogo { color: #f6eddc; }
+  :root[data-bn-theme='dark'] .bn-brandlogo__sub { color: #f0a274; }
+  :root[data-bn-theme='dark'] .bn-head.is-scrolled .bn-head__in { box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.7); }
+  :root[data-bn-theme='dark'] .bn-strip,
+  :root[data-bn-theme='dark'] .bn-foot,
+  :root[data-bn-theme='dark'] .bn-subband,
+  :root[data-bn-theme='dark'] .bn-roast,
+  :root[data-bn-theme='dark'] .bn-plan__ticket {
+    background: #2a1810; color: #e7d6b8;
+    --kraft: #e7d6b8;
+    --kraft-2: #dcc7a2;
+    --kraft-3: #cdb48a;
+    --paper: #f6eddc;
+    --paper-2: #fbf6ec;
+    --esp: #2a1810;
+    --esp-2: #3d2619;
+    --esp-3: #5a3a28;
+    --mute: #6b5444;
+    --line: rgba(42, 24, 16, 0.16);
+    --line-2: rgba(42, 24, 16, 0.34);
+  }
+  :root[data-bn-theme='dark'] .bn-strip { border-bottom: 1px solid rgba(242, 228, 204, 0.16); }
+  :root[data-bn-theme='dark'] .bn-card__badge.is-limited { color: #f6eddc; }
+  :root[data-bn-theme='dark'] .bn-cal__d.is-today .bn-cal__wd { color: #f0a274; }
+  :root[data-bn-theme='dark'] .nb-credits { background: #1b120d; color: #c2ab91; }
+  :root[data-bn-theme='dark'] .bn-btn--orange { color: #fff8ef; }
+  :root[data-bn-theme='dark'] .bn-errsum { background: #3d1d18; }
+</style>

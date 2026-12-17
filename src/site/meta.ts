@@ -30,6 +30,7 @@ export const meta: DemoMeta = {
       'Five-question taste quiz that matches three coffees',
       'Flavour wheel: tap a note to see which coffees have it',
       'Tasting journal with a radar chart for every cup, kept on this device',
+      'Dark roast mode that follows the device and is remembered',
     ],
     ar: [
       'متجر مع تصفية حسب المنشأ والتحميص وطريقة التحضير',
@@ -43,6 +44,7 @@ export const meta: DemoMeta = {
       'اختبار ذوق من خمسة أسئلة يطابقك مع ثلاث قهوات',
       'عجلة نكهات: اضغط على ملاحظة لترى القهوات التي تحملها',
       'دفتر تذوّق مع مخطط رادار لكل فنجان، محفوظ على هذا الجهاز',
+      'وضع تحميص غامق يتبع جهازك ويتذكر اختيارك',
     ],
   },
   views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew', 'quiz', 'wheel', 'journal'],
