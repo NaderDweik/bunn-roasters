@@ -1,0 +1,188 @@
+---
+// View #/compare: pick up to three coffees and see roast, origin, process, altitude and price per cup side by side.
+// Selection rules and cup prices live in logic.ts.
+import { content, products, recipes, unitPrice, money, type Lang } from '../../site/content';
+import { strings } from './strings';
+import { MAX_COMPARE, pickCup } from './logic';
+
+interface Props { lang: Lang; }
+const { lang } = Astro.props;
+const t = content[lang];
+const s = strings[lang];
+
+const rows = products.map((p) => {
+  const base = unitPrice(p, '250');
+  const cup = pickCup(p.brews, base, (b) => recipes[b as keyof typeof recipes]?.dose);
+  return {
+    id: p.id,
+    name: t.coffees[p.id].name,
+    origin: t.coffees[p.id].region,
+    roast: t.names.roasts[p.roast],
+    process: t.names.process[p.process],
+    altitude: p.altitude,
+    per250: money(base, lang),
+    cup: cup ? money(cup.fils, lang) : '—',
+    cupNote: cup ? s.cupNote.replace('{brew}', t.names.brews[cup.brew as keyof typeof t.names.brews]).replace('{grams}', String(cup.grams)) : '',
+  };
+});
+
+const defaults = ['guji', 'huila', 'cerrado'];
+const data = JSON.stringify({
+  rows,
+  defaults,
+  max: MAX_COMPARE,
+  labels: s.rows,
+  caption: s.caption,
+  limit: s.limit,
+  empty: s.empty,
+});
+---
+
+<section class="bn-view bn-cmp" data-view="compare" aria-labelledby="bn-h-compare" data-compare={data} hidden>
+  <header class="bn-wrap bn-phead">
+    <p class="bn-kicker" data-rv>{s.kicker}</p>
+    <h1 class="bn-ptitle" id="bn-h-compare" tabindex="-1" data-rv>{s.title}</h1>
+    <p class="bn-lede" data-rv>{s.lead}</p>
+  </header>
+
+  <div class="bn-wrap bn-cmp__wrap">
+    <fieldset class="bn-fset bn-cmp__pick" data-rv>
+      <legend>{s.pick}</legend>
+      <div class="bn-chips">
+        {rows.map((r) => (
+          <label class="bn-chip">
+            <input type="checkbox" name="cmp" value={r.id} checked={defaults.includes(r.id)} data-cmp-id={r.id} />
+            <span>{r.name}</span>
+          </label>
+        ))}
+      </div>
+      <p class="bn-hint" data-cmp-msg aria-live="polite">{s.limit}</p>
+    </fieldset>
+
+    <div class="bn-cmp__table" data-cmp-table data-rv></div>
+  </div>
+</section>
+
+<script>
+  import { toggleCompare } from './logic';
+
+  interface Row {
+    id: string; name: string; origin: string; roast: string; process: string; altitude: string;
+    per250: string; cup: string; cupNote: string;
+  }
+  interface CompareData {
+    rows: Row[];
+    defaults: string[];
+    max: number;
+    labels: { origin: string; roast: string; process: string; altitude: string; per250: string; cup: string };
+    caption: string;
+    limit: string;
+    empty: string;
+  }
+
+  const view = document.querySelector<HTMLElement>('[data-compare]');
+  if (view) {
+    const d = JSON.parse(view.dataset.compare!) as CompareData;
+    const boxes = [...view.querySelectorAll<HTMLInputElement>('[data-cmp-id]')];
+    const msg = view.querySelector<HTMLElement>('[data-cmp-msg]')!;
+    const table = view.querySelector<HTMLElement>('[data-cmp-table]')!;
+    const known = d.rows.map((r) => r.id);
+    const limitText = d.limit;
+    let selected = [...d.defaults];
+
+    const cell = (tag: 'th' | 'td', text: string, extra?: string) => {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      if (extra) {
+        const small = document.createElement('small');
+        small.textContent = extra;
+        node.append(document.createElement('br'), small);
+      }
+      return node;
+    };
+
+    const render = () => {
+      boxes.forEach((b) => {
+        b.checked = selected.includes(b.dataset.cmpId!);
+        b.disabled = !b.checked && selected.length >= d.max;
+      });
+      msg.textContent = selected.length >= d.max ? limitText : '';
+      table.replaceChildren();
+      const picked = d.rows.filter((r) => selected.includes(r.id));
+      if (picked.length === 0) {
+        const p = document.createElement('p');
+        p.className = 'bn-hint';
+        p.textContent = d.empty;
+        table.append(p);
+        return;
+      }
+      const t = document.createElement('table');
+      t.className = 'bn-cmp__t';
+      const cap = document.createElement('caption');
+      cap.className = 'bn-sr';
+      cap.textContent = d.caption;
+      t.append(cap);
+
+      const thead = document.createElement('thead');
+      const hr = document.createElement('tr');
+      hr.append(document.createElement('td'));
+      for (const r of picked) hr.append(cell('th', r.name));
+      thead.append(hr);
+      t.append(thead);
+
+      const body = document.createElement('tbody');
+      const line: [keyof CompareData['labels'], (r: Row) => string, ((r: Row) => string) | undefined][] = [
+        ['origin', (r) => r.origin, undefined],
+        ['roast', (r) => r.roast, undefined],
+        ['process', (r) => r.process, undefined],
+        ['altitude', (r) => `\u2066${r.altitude}\u2069`, undefined],
+        ['per250', (r) => r.per250, undefined],
+        ['cup', (r) => r.cup, (r) => r.cupNote],
+      ];
+      for (const [key, value, note] of line) {
+        const tr = document.createElement('tr');
+        tr.append(cell('th', d.labels[key]));
+        for (const r of picked) tr.append(cell('td', value(r), note?.(r)));
+        body.append(tr);
+      }
+      t.append(body);
+      table.append(t);
+    };
+
+    view.addEventListener('change', (e) => {
+      const box = e.target as HTMLInputElement;
+      if (!box.dataset.cmpId) return;
+      selected = toggleCompare(selected, box.dataset.cmpId, known, d.max);
+      render();
+    });
+
+    render();
+  }
+</script>
+
+<style is:global>
+  .bn-tools { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 4px; }
+  .bn-cmp { padding-block: clamp(30px, 5vw, 60px) clamp(60px, 8vw, 100px); }
+  .bn-cmp__wrap { display: grid; gap: clamp(22px, 3vw, 34px); margin-top: clamp(20px, 3vw, 32px); min-width: 0; }
+  .bn-cmp__pick { display: grid; gap: 12px; min-width: 0; }
+  .bn-cmp__pick legend { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+  .bn-cmp__pick .bn-chip > span { min-height: 44px; }
+  .bn-cmp__pick .bn-chip input:disabled + span { opacity: 0.45; }
+  .bn-cmp__table { min-width: 0; }
+  .bn-cmp__t { width: 100%; table-layout: fixed; border-collapse: collapse; background: var(--paper); border: 1.5px solid var(--esp); border-radius: var(--r); }
+  .bn-cmp__t th, .bn-cmp__t td { padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: top; text-align: start; overflow-wrap: break-word; hyphens: manual; }
+  .bn-cmp__t thead th { font-family: var(--fd); font-weight: var(--fdw); font-size: 1.1rem; line-height: 1.2; border-bottom: 1.5px solid var(--esp); }
+  .bn-cmp__t tbody th { width: 30%; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; color: var(--mute); }
+  .bn-cmp__t tbody td { font-size: 15px; font-family: var(--fm); font-weight: 700; }
+  .bn-cmp__t tbody td small { font-family: var(--fb); font-weight: 400; font-size: 12.5px; color: var(--mute); }
+  .bn-cmp__t tbody tr:last-child th, .bn-cmp__t tbody tr:last-child td { border-bottom: 0; }
+  .bn-cmp__t thead td { width: 30%; }
+  @media (max-width: 560px) {
+    .bn-cmp__t th, .bn-cmp__t td { padding: 10px 6px; }
+    .bn-cmp__t tbody td { font-size: 13.5px; }
+    .bn-cmp__t thead th { font-size: 0.9rem; }
+    .bn-cmp__t tbody th, .bn-cmp__t thead td { width: 22%; }
+    .bn-cmp__t th, .bn-cmp__t td { padding-inline: 4px; }
+    .bn-cmp__t tbody th { font-size: 11.5px; }
+  }
+</style>
