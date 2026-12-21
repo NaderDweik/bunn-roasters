@@ -34,6 +34,7 @@ export const meta: DemoMeta = {
       'Compare up to three coffees: roast, origin, process, altitude and cup price',
       'Cost-per-cup calculator: monthly and yearly saving against a cafe habit',
       'Gift box: three different bags, a ribbon and a note, added to the basket at shop prices',
+      'Bean clock: peak window, run-out day and reorder day for each bag, with a reorder button',
     ],
     ar: [
       'متجر مع تصفية حسب المنشأ والتحميص وطريقة التحضير',
@@ -51,12 +52,13 @@ export const meta: DemoMeta = {
       'مقارنة حتى ثلاث قهوات: التحميص والمنشأ والمعالجة والارتفاع وسعر الفنجان',
       'حاسبة تكلفة الفنجان: التوفير الشهري والسنوي مقارنة بعادة المقهى',
       'صندوق هدايا: ثلاثة أكياس مختلفة وشريط ورسالة، تُضاف إلى السلة بأسعار المتجر',
+      'ساعة الحبوب: فترة الذروة ويوم النفاد ويوم الطلب لكل كيس، مع زر لإعادة الطلب',
     ],
   },
-  views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew', 'quiz', 'wheel', 'journal', 'compare', 'cost', 'gift'],
+  views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew', 'quiz', 'wheel', 'journal', 'compare', 'cost', 'gift', 'clock'],
   pages: {
-    en: ['Home', 'Shop', 'Subscriptions', 'Story & visit', 'Checkout', 'Taste quiz', 'Flavour wheel', 'Tasting journal', 'Compare coffees', 'Cost per cup', 'Gift box'],
-    ar: ['الرئيسية', 'المتجر', 'الاشتراكات', 'قصتنا وزيارتنا', 'إتمام الطلب', 'اختبار الذوق', 'عجلة النكهات', 'دفتر التذوّق', 'مقارنة القهوات', 'تكلفة الفنجان', 'صندوق الهدايا'],
+    en: ['Home', 'Shop', 'Subscriptions', 'Story & visit', 'Checkout', 'Taste quiz', 'Flavour wheel', 'Tasting journal', 'Compare coffees', 'Cost per cup', 'Gift box', 'Bean clock'],
+    ar: ['الرئيسية', 'المتجر', 'الاشتراكات', 'قصتنا وزيارتنا', 'إتمام الطلب', 'اختبار الذوق', 'عجلة النكهات', 'دفتر التذوّق', 'مقارنة القهوات', 'تكلفة الفنجان', 'صندوق الهدايا', 'ساعة الحبوب'],
   },
   palette: [
     { name: { en: 'Espresso', ar: 'إسبريسو' }, hex: '#2a1810' },
