@@ -1,0 +1,303 @@
+---
+// View #/gift: three different bags in one box, with ribbon and note. The price and the basket rules live in logic.ts and site/cart.ts.
+import { content, products, grinds, type Lang } from '../../site/content';
+import { ribbonColour, RIBBONS, MAX_NOTE, GIFT_WEIGHTS } from './logic';
+import { strings } from './strings';
+
+interface Props { lang: Lang; }
+const { lang } = Astro.props;
+const t = content[lang];
+const s = strings[lang];
+const N = t.names;
+const defaults = ['weibdeh', 'guji', 'cerrado'];
+const ribbonLabel: Record<(typeof RIBBONS)[number], string> = { kraft: s.ribbonKraft, green: s.ribbonGreen, orange: s.ribbonOrange };
+
+const coffees = products.map((p) => ({ id: p.id, name: t.coffees[p.id].name, label: p.label, ink: p.ink }));
+const data = JSON.stringify({
+  coffees,
+  ribbons: RIBBONS.map((r) => ({ id: r, label: ribbonLabel[r], colour: ribbonColour[r] })),
+  max: MAX_NOTE,
+  strings: s,
+  units: { weight: N.weights, grinds: N.grinds },
+  lang,
+});
+---
+
+<section class="bn-view bn-gift" data-view="gift" aria-labelledby="bn-h-gift" data-gift={data} hidden>
+  <header class="bn-wrap bn-phead">
+    <p class="bn-kicker" data-rv>{s.kicker}</p>
+    <h1 class="bn-ptitle" id="bn-h-gift" tabindex="-1" data-rv>{s.title}</h1>
+    <p class="bn-lede" data-rv>{s.lead}</p>
+  </header>
+
+  <div class="bn-wrap bn-gift__grid">
+    <form class="bn-gift__form" data-gift-form novalidate data-rv>
+      <fieldset class="bn-fset bn-gift__bags">
+        <legend>{s.bags}</legend>
+        {[1, 2, 3].map((n, i) => (
+          <div class="bn-gift__bag">
+            <label class="bn-field">
+              <span>{s.bag.replace('{n}', String(n))}</span>
+              <select class="bn-select" name={`bag${n}`} data-gift-bag={n}>
+                {coffees.map((c) => <option value={c.id} selected={c.id === defaults[i]}>{c.name}</option>)}
+              </select>
+            </label>
+            <label class="bn-field">
+              <span>{s.weight}</span>
+              <select class="bn-select" name={`w${n}`}>
+                {GIFT_WEIGHTS.map((w) => <option value={w} selected={w === '250'}>{N.weights[w]}</option>)}
+              </select>
+            </label>
+          </div>
+        ))}
+      </fieldset>
+
+      <label class="bn-field">
+        <span>{s.grind}</span>
+        <select class="bn-select" name="grind">
+          {grinds.map((g) => <option value={g} selected={g === 'filter'}>{N.grinds[g]}</option>)}
+        </select>
+      </label>
+
+      <fieldset class="bn-fset">
+        <legend>{s.ribbon}</legend>
+        <div class="bn-chips">
+          {RIBBONS.map((r) => (
+            <label class="bn-chip bn-chip--radio">
+              <input type="radio" name="ribbon" value={r} checked={r === 'kraft'} />
+              <span><i class="bn-gift__dot" style={`--c:${ribbonColour[r]}`} aria-hidden="true"></i>{ribbonLabel[r]}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <label class="bn-field">
+        <span>{s.note}</span>
+        <textarea name="message" rows="3" placeholder={s.notePh} aria-describedby="bn-gift-count"></textarea>
+        <small class="bn-hint" id="bn-gift-count" data-gift-count>{s.noteCount.replace('{n}', '0').replace('{max}', String(MAX_NOTE))}</small>
+      </label>
+
+      <button type="submit" class="bn-btn bn-btn--orange bn-btn--lg bn-gift__add">{s.add}</button>
+    </form>
+
+    <div class="bn-gift__out">
+      <div class="bn-gift__box" data-gift-box aria-hidden="true">
+        <span class="bn-gift__ribbon" data-gift-ribbon></span>
+        <div class="bn-gift__bags-prev" data-gift-prev></div>
+        <p class="bn-gift__card" data-gift-card>{s.preview}</p>
+      </div>
+      <p class="bn-gift__err" data-gift-err role="alert" hidden></p>
+      <div aria-live="polite" data-gift-result>
+        <h2 class="bn-gift__h">{s.boxTitle}</h2>
+        <ul class="bn-gift__lines" data-gift-lines></ul>
+        <p class="bn-gift__total"><span>{s.total}</span><b dir="ltr" data-gift-total>—</b></p>
+        <p class="bn-hint" data-gift-weight></p>
+      </div>
+      <p class="bn-hint" data-gift-basket></p>
+      <div class="bn-gift__done" data-gift-done hidden>
+        <p data-gift-added role="status"></p>
+        <p class="bn-hint">{s.noteNext}</p>
+        <div class="bn-gift__actions">
+          <button type="button" class="bn-btn bn-btn--dark bn-btn--sm" data-bn-cart-open>{s.open}</button>
+          <a class="bn-btn bn-btn--orange bn-btn--sm" href="#/checkout">{s.checkout}</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { FREE_DELIVERY, money, type Lang } from '../../site/content';
+  import { CART_EVENT, cartSubtotal, readCart, writeCart } from '../../site/cart';
+  import { addBox, boxLines, boxGrams, boxTotal, checkGift, cleanNote, GIFT_KEY, noteLength, type GiftChoice, type GiftProblem, type Ribbon } from './logic';
+
+  interface GiftData {
+    coffees: { id: string; name: string; label: string; ink: string }[];
+    ribbons: { id: Ribbon; label: string; colour: string }[];
+    max: number;
+    strings: Record<string, any>;
+    units: { weight: Record<string, string>; grinds: Record<string, string> };
+    lang: Lang;
+  }
+
+  const view = document.querySelector<HTMLElement>('[data-gift]');
+  if (view) {
+    const d = JSON.parse(view.dataset.gift!) as GiftData;
+    const s = d.strings;
+    const lang = d.lang;
+    const form = view.querySelector<HTMLFormElement>('[data-gift-form]')!;
+    const q = <T extends HTMLElement>(sel: string) => view.querySelector<T>(sel)!;
+    const err = q<HTMLElement>('[data-gift-err]');
+    const lines = q<HTMLElement>('[data-gift-lines]');
+    const total = q<HTMLElement>('[data-gift-total]');
+    const weight = q<HTMLElement>('[data-gift-weight]');
+    const count = q<HTMLElement>('[data-gift-count]');
+    const prev = q<HTMLElement>('[data-gift-prev]');
+    const card = q<HTMLElement>('[data-gift-card]');
+    const ribbonEl = q<HTMLElement>('[data-gift-ribbon]');
+    const basket = q<HTMLElement>('[data-gift-basket]');
+    const done = q<HTMLElement>('[data-gift-done]');
+    const added = q<HTMLElement>('[data-gift-added]');
+    const message = form.elements.namedItem('message') as HTMLTextAreaElement;
+    const fmt = (fils: number) => money(fils, lang);
+    const fill = (str: string, v: Record<string, string | number>) => str.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
+    const el = (tag: string, cls?: string, text?: string) => {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text != null) e.textContent = text;
+      return e;
+    };
+    const choice = (): GiftChoice => {
+      const bags = [1, 2, 3].map((n) => ({
+        pid: (form.elements.namedItem(`bag${n}`) as HTMLSelectElement).value,
+        w: (form.elements.namedItem(`w${n}`) as HTMLSelectElement).value as GiftChoice['weights'][number],
+      }));
+      const ribbon = (form.elements.namedItem('ribbon') as RadioNodeList).value as Ribbon;
+      return {
+        pids: bags.map((b) => b.pid),
+        weights: bags.map((b) => b.w),
+        grind: (form.elements.namedItem('grind') as HTMLSelectElement).value as GiftChoice['grind'],
+        ribbon,
+        message: message.value,
+      };
+    };
+    const problemText = (p: GiftProblem) => {
+      if (p === 'long') return fill(s.err.long, { max: d.max, n: noteLength(message.value) - d.max });
+      return s.err[p];
+    };
+    const coffeeName = (pid: string) => d.coffees.find((c) => c.id === pid);
+
+    const drawBox = (c: GiftChoice) => {
+      ribbonEl.style.setProperty('--rib', d.ribbons.find((r) => r.id === c.ribbon)?.colour ?? '#e7d6b8');
+      prev.replaceChildren(
+        ...c.pids.map((pid, i) => {
+          const b = el('span', 'bn-gift__bagp');
+          const meta = d.coffees.find((x) => x.id === pid);
+          b.style.setProperty('--lab', meta?.label ?? '#2a1810');
+          b.append(el('b', '', meta?.name ?? ''), el('small', '', d.units.weight[c.weights[i]] ?? ''));
+          return b;
+        }),
+      );
+      const text = cleanNote(c.message);
+      card.textContent = text || s.preview;
+      card.classList.toggle('is-empty', !text);
+    };
+
+    const readBasket = () => {
+      const sub = cartSubtotal(readCart());
+      basket.textContent = sub > 0
+        ? fill(s.basketNow, { total: fmt(sub), free: fmt(FREE_DELIVERY) })
+        : fill(s.freeNote, { free: fmt(FREE_DELIVERY) });
+    };
+
+    const render = () => {
+      const c = choice();
+      count.textContent = fill(s.noteCount, { n: noteLength(c.message), max: d.max });
+      count.classList.toggle('bn-gift__over', noteLength(c.message) > d.max);
+      drawBox(c);
+      const p = checkGift(c);
+      err.hidden = !p;
+      err.textContent = p ? problemText(p) : '';
+      if (p) {
+        lines.replaceChildren();
+        total.textContent = '—';
+        weight.textContent = '';
+        return;
+      }
+      const ls = boxLines(c);
+      lines.replaceChildren(
+        ...ls.map((l, i) => {
+          const li = el('li', 'bn-gift__line');
+          const name = coffeeName(l.pid);
+          li.append(el('span', '', `${name?.name ?? ''}, ${d.units.weight[l.w] ?? ''}`), el('b', 'bn-gift__lp', fmt(l.fils)));
+          return li;
+        }),
+      );
+      total.textContent = fmt(boxTotal(ls));
+      weight.textContent = fill(s.weightTotal, { g: boxGrams(c) });
+    };
+
+    const setStatus = (p: GiftProblem | 'store') => {
+      err.hidden = false;
+      err.textContent = p === 'store' ? s.err.store : problemText(p);
+    };
+
+    form.addEventListener('input', () => {
+      done.hidden = true;
+      render();
+    });
+    form.addEventListener('change', () => {
+      done.hidden = true;
+      render();
+    });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const c = choice();
+      const p = checkGift(c);
+      if (p) {
+        render();
+        setStatus(p);
+        const target = p === 'long' ? message : p === 'ribbon' ? form.querySelector<HTMLInputElement>('input[name="ribbon"]') : form.querySelector<HTMLSelectElement>('[data-gift-bag="1"]');
+        target?.focus();
+        return;
+      }
+      const next = addBox(readCart(), c);
+      if (!writeCart(next)) {
+        setStatus('store');
+        return;
+      }
+      try {
+        window.localStorage.setItem(GIFT_KEY, JSON.stringify({ ribbon: c.ribbon, message: cleanNote(c.message) }));
+      } catch {
+        /* the box is in the basket even if the note cannot be kept */
+      }
+      window.dispatchEvent(new Event(CART_EVENT));
+      const ls = boxLines(c);
+      err.hidden = true;
+      added.textContent = fill(s.added, { total: fmt(boxTotal(ls)) });
+      done.hidden = false;
+      readBasket();
+    });
+
+    readBasket();
+    render();
+  }
+</script>
+
+<style is:global>
+  .bn-gift { padding-block: clamp(30px, 5vw, 60px) clamp(60px, 8vw, 100px); }
+  .bn-gift__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(22px, 3vw, 40px); margin-top: clamp(20px, 3vw, 32px); align-items: start; }
+  .bn-gift__form { display: grid; gap: 18px; min-width: 0; padding: clamp(20px, 3vw, 30px); background: var(--paper); border: 1.5px solid var(--esp); border-radius: var(--r); }
+  .bn-gift__bags { display: grid; gap: 12px; min-width: 0; }
+  .bn-gift__bag { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.6fr); gap: 12px; }
+  .bn-gift .bn-field textarea { width: 100%; min-height: 96px; padding: 12px 14px; border: 1.5px solid var(--line-2); border-radius: var(--r); background: var(--paper-2); color: var(--esp); font-size: 16px; resize: vertical; }
+  .bn-gift .bn-field textarea:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+  .bn-gift__over { color: var(--red); font-weight: 600; }
+  .bn-gift__dot { display: inline-block; width: 12px; height: 12px; margin-inline-end: 8px; border-radius: 50%; background: var(--c); border: 1px solid var(--esp); vertical-align: -1px; }
+  .bn-gift__add { justify-self: start; }
+  .bn-gift__out { display: grid; gap: 16px; min-width: 0; align-content: start; }
+  .bn-gift__box { position: relative; display: grid; gap: 14px; padding: 22px 22px 22px 40px; background: var(--kraft); border: 1.5px solid var(--esp); border-radius: var(--r); color: var(--esp); overflow: hidden; }
+  .bn-gift__ribbon { position: absolute; inset-block: 0; inset-inline-start: 18px; width: 12px; background: var(--rib, var(--kraft-3)); border-inline: 1px solid var(--esp); }
+  .bn-gift__bagp { display: grid; gap: 2px; padding: 12px 14px 12px 16px; border: 1.5px solid var(--esp); border-inline-start: 12px solid var(--lab, var(--esp)); border-radius: var(--r); background: var(--paper-2); color: var(--esp); }
+  .bn-gift__bagp b { font-family: var(--fd); font-weight: var(--fdw); font-size: 1.1rem; line-height: 1.2; }
+  .bn-gift__bagp small { font-family: var(--fm); font-size: 12px; }
+  .bn-gift__bags-prev { display: grid; gap: 8px; }
+  .bn-gift__card { padding: 12px 14px; background: var(--paper); border-radius: var(--r); font-family: var(--fm); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+  .bn-gift__card.is-empty { color: var(--mute); font-style: italic; }
+  .bn-gift__err { padding: 12px 14px; border-radius: var(--r); background: var(--paper-2); border: 1px solid var(--line-2); color: var(--red); }
+  .bn-gift__err[hidden], .bn-gift [hidden] { display: none; }
+  .bn-gift__h { font-family: var(--fd); font-weight: var(--fdw); font-size: 1.3rem; }
+  .bn-gift__lines { display: grid; gap: 8px; }
+  .bn-gift__line { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r); }
+  .bn-gift__lp { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bn-gift__total { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 17px; }
+  .bn-gift__total b { font-family: var(--fd); font-weight: var(--fdw); font-size: clamp(1.4rem, 3vw, 1.8rem); color: var(--orange-2); font-variant-numeric: tabular-nums; }
+  .bn-gift__done { display: grid; gap: 12px; padding: 16px 18px; border: 1.5px solid var(--esp); border-radius: var(--r); background: var(--paper); }
+  .bn-gift__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  @media (max-width: 900px) {
+    .bn-gift__grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 480px) {
+    .bn-gift__bag { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
