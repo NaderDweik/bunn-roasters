@@ -35,6 +35,7 @@ export const meta: DemoMeta = {
       'Cost-per-cup calculator: monthly and yearly saving against a cafe habit',
       'Gift box: three different bags, a ribbon and a note, added to the basket at shop prices',
       'Bean clock: peak window, run-out day and reorder day for each bag, with a reorder button',
+      'Grind guide: zoomable particle drawings for each grind, and one-step fixes for sour or bitter cups',
     ],
     ar: [
       'متجر مع تصفية حسب المنشأ والتحميص وطريقة التحضير',
@@ -53,12 +54,13 @@ export const meta: DemoMeta = {
       'حاسبة تكلفة الفنجان: التوفير الشهري والسنوي مقارنة بعادة المقهى',
       'صندوق هدايا: ثلاثة أكياس مختلفة وشريط ورسالة، تُضاف إلى السلة بأسعار المتجر',
       'ساعة الحبوب: فترة الذروة ويوم النفاد ويوم الطلب لكل كيس، مع زر لإعادة الطلب',
+      'دليل الطحن: رسوم حبيبات قابلة للتكبير لكل طحنة، وإصلاح بخطوة واحدة للفنجان الحامض أو المرّ',
     ],
   },
-  views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew', 'quiz', 'wheel', 'journal', 'compare', 'cost', 'gift', 'clock'],
+  views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew', 'quiz', 'wheel', 'journal', 'compare', 'cost', 'gift', 'clock', 'grind'],
   pages: {
-    en: ['Home', 'Shop', 'Subscriptions', 'Story & visit', 'Checkout', 'Taste quiz', 'Flavour wheel', 'Tasting journal', 'Compare coffees', 'Cost per cup', 'Gift box', 'Bean clock'],
-    ar: ['الرئيسية', 'المتجر', 'الاشتراكات', 'قصتنا وزيارتنا', 'إتمام الطلب', 'اختبار الذوق', 'عجلة النكهات', 'دفتر التذوّق', 'مقارنة القهوات', 'تكلفة الفنجان', 'صندوق الهدايا', 'ساعة الحبوب'],
+    en: ['Home', 'Shop', 'Subscriptions', 'Story & visit', 'Checkout', 'Taste quiz', 'Flavour wheel', 'Tasting journal', 'Compare coffees', 'Cost per cup', 'Gift box', 'Bean clock', 'Grind guide'],
+    ar: ['الرئيسية', 'المتجر', 'الاشتراكات', 'قصتنا وزيارتنا', 'إتمام الطلب', 'اختبار الذوق', 'عجلة النكهات', 'دفتر التذوّق', 'مقارنة القهوات', 'تكلفة الفنجان', 'صندوق الهدايا', 'ساعة الحبوب', 'دليل الطحن'],
   },
   palette: [
     { name: { en: 'Espresso', ar: 'إسبريسو' }, hex: '#2a1810' },
