@@ -1,0 +1,268 @@
+---
+// Ctrl/Cmd+K palette and the buttons that open it. It lists coffees, brew guides and pages.
+// Matching and ranking live in logic.ts; the entries are built here from the site's own copy.
+import { content, products, type Lang } from '../../site/content';
+import { strings } from './strings';
+import { strings as quiz } from '../taste-quiz/strings';
+import { strings as wheel } from '../flavour-wheel/strings';
+import { strings as journal } from '../tasting-journal/strings';
+import { strings as compare } from '../compare-coffees/strings';
+import { strings as cost } from '../cost-per-cup/strings';
+import { strings as gift } from '../gift-box/strings';
+import { strings as clock } from '../bean-clock/strings';
+import { strings as grind } from '../grind-dial/strings';
+import { strings as roast } from '../roast-curve/strings';
+import type { Entry } from './logic';
+
+interface Props { lang: Lang; }
+const { lang } = Astro.props;
+const t = content[lang];
+const s = strings[lang];
+const N = t.names;
+// On the Arabic page visitors often type English, so the English words are searchable too.
+const en = content.en;
+const EN = en.names;
+
+const coffees: Entry[] = products.map((p) => {
+  const c = t.coffees[p.id];
+  const ec = en.coffees[p.id];
+  return {
+    group: 'coffee',
+    title: c.name,
+    href: `#/product?id=${p.id}`,
+    keys: [
+      N.origins[p.origin], N.roasts[p.roast], N.process[p.process], ...c.notes, ...p.brews.map((b) => N.brews[b]),
+      ...(lang === 'ar' ? [ec.name, EN.origins[p.origin], EN.roasts[p.roast], EN.process[p.process], ...ec.notes, ...p.brews.map((b) => EN.brews[b])] : []),
+    ],
+  };
+});
+const recipes: Entry[] = (['espresso', 'filter', 'french', 'turkish'] as const).map((b) => ({
+  group: 'recipe',
+  title: N.brews[b],
+  href: '#/brew',
+  keys: [t.brewCalc.kicker, t.brewCalc.title, ...(lang === 'ar' ? [EN.brews[b], en.brewCalc.kicker] : [])],
+}));
+/** each page with its title in this language and, on the Arabic page, the English title too */
+const page = (title: string, enTitle: string, href: string, keys: string[] = []): Entry => ({
+  group: 'page',
+  title,
+  href,
+  keys: lang === 'ar' ? [enTitle, ...keys] : keys,
+});
+const pages: Entry[] = [
+  page(t.nav.items[0].label, en.nav.items[0].label, '#/'),
+  page(t.nav.items[1].label, en.nav.items[1].label, '#/shop'),
+  page(t.nav.items[2].label, en.nav.items[2].label, '#/subscribe'),
+  page(t.nav.items[3].label, en.nav.items[3].label, '#/story'),
+  page(t.checkout.kicker, en.checkout.kicker, '#/checkout'),
+  page(t.brewCalc.kicker, en.brewCalc.kicker, '#/brew', [t.brewCalc.title]),
+  page(quiz[lang].footerLink, quiz.en.footerLink, '#/quiz'),
+  page(wheel[lang].footerLink, wheel.en.footerLink, '#/wheel'),
+  page(journal[lang].footerLink, journal.en.footerLink, '#/journal'),
+  page(compare[lang].footerLink, compare.en.footerLink, '#/compare'),
+  page(cost[lang].footerLink, cost.en.footerLink, '#/cost'),
+  page(gift[lang].footerLink, gift.en.footerLink, '#/gift'),
+  page(clock[lang].footerLink, clock.en.footerLink, '#/clock'),
+  page(grind[lang].footerLink, grind.en.footerLink, '#/grind'),
+  page(roast[lang].footerLink, roast.en.footerLink, '#/roast'),
+];
+const data = JSON.stringify({ entries: [...coffees, ...recipes, ...pages], strings: s, lang });
+---
+
+<div class="bn-cmd" data-cmd={data} hidden>
+  <div class="bn-cmd__scrim" data-cmd-close aria-hidden="true"></div>
+  <div class="bn-cmd__panel" role="dialog" aria-modal="true" aria-label={s.label}>
+    <div class="bn-cmd__bar">
+      <label class="bn-cmd__in">
+        <span class="bn-sr">{s.label}</span>
+        <input type="search" role="combobox" aria-expanded="false" aria-controls="bn-cmd-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder={s.placeholder} data-cmd-input />
+      </label>
+      <button type="button" class="bn-textbtn bn-cmd__x" data-cmd-close>{s.close}</button>
+    </div>
+    <p class="bn-hint bn-cmd__state" data-cmd-state aria-live="polite">{s.hint}</p>
+    <ul class="bn-cmd__list" id="bn-cmd-list" role="listbox" aria-label={s.label} data-cmd-list hidden></ul>
+    <p class="bn-hint bn-cmd__keys">{s.keys}</p>
+  </div>
+</div>
+
+<script>
+  import { search, type Entry } from './logic';
+
+  interface CmdData { entries: Entry[]; strings: Record<string, any>; lang: string }
+
+  const root = document.querySelector<HTMLElement>('[data-cmd]');
+  if (root) {
+    const d = JSON.parse(root.dataset.cmd!) as CmdData;
+    const s = d.strings;
+    const input = root.querySelector<HTMLInputElement>('[data-cmd-input]')!;
+    const list = root.querySelector<HTMLElement>('[data-cmd-list]')!;
+    const state = root.querySelector<HTMLElement>('[data-cmd-state]')!;
+    const panel = root.querySelector<HTMLElement>('.bn-cmd__panel')!;
+    const fill = (str: string, v: Record<string, string | number>) => str.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
+    let active = -1;
+    let shown: Entry[] = [];
+    let lastFocus: HTMLElement | null = null;
+    const isOpen = () => !root.hidden;
+
+    // Show the shortcut the visitor's keyboard uses.
+    const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+    document.querySelectorAll<HTMLElement>('[data-cmd-shortcut]').forEach((el) => {
+      el.textContent = mac ? s.shortcutMac : s.shortcut;
+    });
+
+    const setActive = (i: number) => {
+      const opts = Array.from(list.querySelectorAll<HTMLElement>('[role="option"]'));
+      if (!opts.length) {
+        active = -1;
+        input.removeAttribute('aria-activedescendant');
+        return;
+      }
+      active = (i + opts.length) % opts.length;
+      opts.forEach((o, k) => o.setAttribute('aria-selected', String(k === active)));
+      input.setAttribute('aria-activedescendant', opts[active].id);
+      opts[active].scrollIntoView({ block: 'nearest' });
+    };
+
+    const render = () => {
+      const q = input.value;
+      shown = search(d.entries, q);
+      list.replaceChildren();
+      input.setAttribute('aria-expanded', 'false');
+      if (!q.trim()) {
+        list.hidden = true;
+        state.textContent = s.hint;
+        input.removeAttribute('aria-activedescendant');
+        active = -1;
+        return;
+      }
+      if (!shown.length) {
+        list.hidden = true;
+        state.textContent = fill(s.none, { q: q.trim() });
+        active = -1;
+        input.removeAttribute('aria-activedescendant');
+        return;
+      }
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      let group = '';
+      shown.forEach((e, i) => {
+        if (e.group !== group) {
+          group = e.group;
+          const h = document.createElement('li');
+          h.setAttribute('role', 'presentation');
+          h.className = 'bn-cmd__group';
+          h.textContent = s.groups[e.group];
+          list.append(h);
+        }
+        const li = document.createElement('li');
+        li.id = `bn-cmd-o${i}`;
+        li.setAttribute('role', 'option');
+        li.setAttribute('aria-selected', 'false');
+        li.className = 'bn-cmd__opt';
+        li.dataset.index = String(i);
+        li.textContent = e.title;
+        list.append(li);
+      });
+      state.textContent = shown.length === 1 ? s.one : fill(s.count, { n: shown.length });
+      setActive(0);
+    };
+
+    const open = () => {
+      if (isOpen()) return;
+      // the basket drawer is a modal of its own; do not stack a second one on top of it
+      if (document.querySelector('[data-bn-drawer]:not([hidden])')) return;
+      lastFocus = document.activeElement as HTMLElement | null;
+      root.hidden = false;
+      input.value = '';
+      render();
+      input.focus();
+    };
+    const close = (restore = true) => {
+      if (!isOpen()) return;
+      root.hidden = true;
+      if (restore && lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+    };
+    const go = (e: Entry) => {
+      close(false);
+      if (location.hash === e.href) {
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+        if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+        return;
+      }
+      location.hash = e.href.slice(1);
+    };
+
+    input.addEventListener('input', render);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setActive(active + 1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActive(active - 1);
+      } else if (e.key === 'Enter') {
+        if (e.isComposing) return;
+        e.preventDefault();
+        const entry = shown[active];
+        if (entry) go(entry);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        close();
+      }
+    });
+    list.addEventListener('click', (e) => {
+      const opt = (e.target as HTMLElement).closest<HTMLElement>('[role="option"]');
+      if (opt) go(shown[Number(opt.dataset.index)]);
+    });
+    root.querySelectorAll('[data-cmd-close]').forEach((el) => el.addEventListener('click', () => close()));
+    // keep Tab inside the dialog: search box, then the close button, then back
+    panel.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const stops = [input, ...Array.from(root.querySelectorAll<HTMLElement>('.bn-cmd__x'))];
+      const at = stops.indexOf(document.activeElement as HTMLElement);
+      e.preventDefault();
+      stops[(at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
+    });
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        if (e.defaultPrevented || e.repeat || e.isComposing) return;
+        // while someone types in a field of the page, leave the key alone; inside the palette it closes it
+        const t = e.target as HTMLElement | null;
+        const typing = !!t && !root.contains(t) && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+        if (typing) return;
+        e.preventDefault();
+        if (isOpen()) close();
+        else open();
+      }
+    });
+    document.querySelectorAll<HTMLElement>('[data-cmd-open]').forEach((b) => b.addEventListener('click', open));
+    window.addEventListener('hashchange', () => close(false));
+  }
+</script>
+
+<style is:global>
+  .bn-cmd { position: fixed; inset: 0; z-index: 130; display: grid; justify-items: center; align-items: start; padding: clamp(12px, 6vh, 72px) 12px 12px; }
+  .bn-cmd[hidden] { display: none; }
+  .bn-cmd__scrim { position: absolute; inset: 0; background: rgba(20, 12, 8, 0.6); }
+  .bn-cmd__panel { position: relative; display: grid; gap: 12px; width: min(640px, 100%); max-height: calc(100dvh - 24px); overflow: hidden; padding: clamp(16px, 2.5vw, 22px); background: var(--paper); color: var(--esp); border: 1.5px solid var(--esp); border-radius: var(--r); box-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.6); }
+  .bn-cmd__bar { display: flex; align-items: center; gap: 12px; }
+  .bn-cmd__in { flex: 1; min-width: 0; }
+  .bn-cmd__in input { width: 100%; min-height: 48px; padding: 0 16px; border: 1.5px solid var(--esp); border-radius: 999px; background: var(--paper-2); color: var(--esp); font-size: 16px; }
+  .bn-cmd__in input:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+  .bn-cmd__x { min-height: 44px; white-space: nowrap; }
+  .bn-cmd__in input::-webkit-search-cancel-button { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--mute); cursor: pointer; }
+  .bn-cmd__state { margin: 0; }
+  .bn-cmd__list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; overflow: auto; max-height: min(52vh, 420px); }
+  .bn-cmd__list[hidden] { display: none; }
+  .bn-cmd__group { padding: 10px 6px 4px; font-family: var(--fm); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); }
+  .bn-cmd__opt { min-height: 44px; display: flex; align-items: center; padding: 8px 14px; border-radius: var(--r); cursor: pointer; font-weight: 600; }
+  .bn-cmd__opt[aria-selected='true'] { background: var(--esp); color: var(--paper); }
+  .bn-cmd__opt:hover { background: var(--kraft-2, var(--paper-2)); }
+  .bn-cmd__opt[aria-selected='true']:hover { background: var(--esp); }
+  .bn-cmd__keys { margin: 0; font-size: 13px; }
+  .bn-cmd [hidden] { display: none !important; }
+  .bn-cmd__shortcut { font-family: var(--fm); font-size: 12px; padding: 2px 6px; border: 1px solid currentColor; border-radius: 4px; }
+  @media (max-width: 480px) {
+    .bn-cmd__x { padding: 0 8px; }
+  }
+</style>

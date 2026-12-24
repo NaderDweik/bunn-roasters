@@ -37,6 +37,7 @@ export const meta: DemoMeta = {
       'Bean clock: peak window, run-out day and reorder day for each bag, with a reorder button',
       'Grind guide: zoomable particle drawings for each grind, and one-step fixes for sour or bitter cups',
       'Roast curve: animated temperature graph with first crack, the stages and the drop',
+      'Search: Ctrl or Cmd+K finds coffees, brew guides and pages as you type',
     ],
     ar: [
       'متجر مع تصفية حسب المنشأ والتحميص وطريقة التحضير',
@@ -57,6 +58,7 @@ export const meta: DemoMeta = {
       'ساعة الحبوب: فترة الذروة ويوم النفاد ويوم الطلب لكل كيس، مع زر لإعادة الطلب',
       'دليل الطحن: رسوم حبيبات قابلة للتكبير لكل طحنة، وإصلاح بخطوة واحدة للفنجان الحامض أو المرّ',
       'منحنى التحميص: رسم متحرك لحرارة الحبة مع الطقطقة الأولى والمراحل والإفراغ',
+      'البحث: Ctrl أو Cmd+K يجد القهوات وأدلة التحضير والصفحات أثناء الكتابة',
     ],
   },
   views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew', 'quiz', 'wheel', 'journal', 'compare', 'cost', 'gift', 'clock', 'grind', 'roast'],
