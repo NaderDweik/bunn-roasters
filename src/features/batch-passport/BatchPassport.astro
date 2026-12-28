@@ -1,0 +1,199 @@
+---
+// View #/passport: type or tap a batch code and read its passport: origin, dates, stamps and your own cup score.
+import { content, products, type Lang } from '../../site/content';
+import { en, ar } from './strings';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = content[lang];
+const s = lang === 'ar' ? ar : en;
+const coffees = Object.fromEntries(products.map((p) => [p.id, { name: t.coffees[p.id].name, label: p.label, ink: p.ink }]));
+const data = JSON.stringify({ s, names: t.names, coffees, lang });
+---
+<section class="bn-view kt-view" data-view="passport" aria-labelledby="kt-h-passport" hidden>
+  <div class="bn-wrap" data-bp={data}>
+    <p class="bn-kicker">{s.kicker}</p>
+    <h1 class="bn-h2" id="kt-h-passport" tabindex="-1">{s.title}</h1>
+    <p class="kt-lead">{s.lead}</p>
+    <div class="kt-grid">
+      <div>
+        <form class="kt-card" data-bp-form novalidate>
+          <label class="kt-field">
+            {s.codeLabel}
+            <input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="GUJI-261202" aria-describedby="bp-hint" data-bp-code />
+          </label>
+          <p id="bp-hint" class="bp-hint">{s.codeHint}</p>
+          <button class="bn-btn bn-btn--orange" type="submit">{s.open}</button>
+        </form>
+        <section class="kt-card bp-bags" aria-labelledby="bp-bags-h">
+          <h2 id="bp-bags-h">{s.bagsTitle}</h2>
+          <p>{s.bagsText}</p>
+          <div class="kt-row" data-bp-bags></div>
+          <p data-bp-nobags hidden>{s.noBags}</p>
+        </section>
+      </div>
+      <article class="bp-sheet" aria-live="polite" data-bp-sheet></article>
+    </div>
+    <p class="kt-status" role="status" data-bp-status></p>
+  </div>
+</section>
+
+<style is:global>
+  .bp-hint { margin: -4px 0 14px; font-size: 14px; line-height: 1.5; opacity: 0.85; }
+  .bp-bags .kt-row { margin-bottom: 4px; }
+  .bp-bags .kt-row button { min-height: 44px; padding: 6px 14px; font: inherit; color: inherit; background: transparent; border: 1px dashed currentColor; border-radius: 999px; cursor: pointer; }
+  .bp-bags .kt-row button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+  .bp-sheet { min-width: 0; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 14px; background: color-mix(in srgb, currentColor 4%, transparent); overflow: hidden; }
+  .bp-sheet[hidden] { display: none; }
+  .bp-head { background: var(--lab, #d9531e); color: var(--ink, #fff); padding: clamp(18px, 3vw, 26px); }
+  .bp-head .bp-code { margin: 0 0 6px; font-family: var(--fm, monospace); font-size: 14px; letter-spacing: 0.12em; }
+  .bp-head h2 { margin: 0; font-family: var(--fd, serif); font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.15; }
+  .bp-head p { margin: 8px 0 0; font-size: 15px; }
+  .bp-example { margin: 0; padding: 10px clamp(18px, 3vw, 26px); font-size: 14px; border-bottom: 1px dashed color-mix(in srgb, currentColor 30%, transparent); }
+  .bp-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 0 22px; margin: 0; padding: clamp(18px, 3vw, 26px); }
+  .bp-fields > div { padding: 12px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent); min-width: 0; }
+  .bp-fields dt { font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.8; }
+  .bp-fields dd { margin: 4px 0 0; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+  .bp-stamps { padding: 0 clamp(18px, 3vw, 26px) clamp(20px, 3vw, 28px); }
+  .bp-stamps h3 { margin: 0 0 12px; font-size: 1rem; }
+  .bp-stamps ul { display: flex; flex-wrap: wrap; gap: 14px; list-style: none; margin: 0; padding: 0; }
+  .bp-stamp { display: grid; place-items: center; width: 104px; min-height: 104px; padding: 8px; box-sizing: border-box; text-align: center; font-family: var(--fm, monospace); font-size: 13px; font-weight: 700; line-height: 1.25; text-transform: uppercase; color: var(--orange, #d9531e); border: 3px double currentColor; border-radius: 50%; transform: rotate(-7deg); }
+  .bp-stamp:nth-child(even) { transform: rotate(5deg); }
+  .bp-stamp.is-off { color: inherit; opacity: 0.45; border: 2px dashed currentColor; transform: none; }
+  @media (prefers-reduced-motion: no-preference) { .bp-stamp { transition: transform 0.2s ease; } }
+</style>
+
+<script>
+  import { addDays, BEAN_KEY, dayOf, parseBags } from '../bean-clock/logic';
+  import { codeFor, JOURNAL_KEY, passportFor, readCode, type Passport, type Stamp } from './logic';
+  import type { en } from './strings';
+
+  type Copy = typeof en;
+  interface Data { s: Copy; names: { origins: Record<string, string>; roasts: Record<string, string>; process: Record<string, string> }; coffees: Record<string, { name: string; label: string; ink: string }>; lang: 'en' | 'ar' }
+
+  const root = document.querySelector<HTMLElement>('[data-bp]');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const d = JSON.parse(root.dataset.bp ?? '{}') as Data;
+    const s = d.s;
+    const form = root.querySelector<HTMLFormElement>('[data-bp-form]')!;
+    const input = root.querySelector<HTMLInputElement>('[data-bp-code]')!;
+    const sheet = root.querySelector<HTMLElement>('[data-bp-sheet]')!;
+    const status = root.querySelector<HTMLElement>('[data-bp-status]')!;
+    const bagsBox = root.querySelector<HTMLElement>('[data-bp-bags]')!;
+    const noBags = root.querySelector<HTMLElement>('[data-bp-nobags]')!;
+
+    // Reads saved text and never throws: a blocked or corrupt store just means nothing to show.
+    const saved = (key: string): unknown => {
+      try { return JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { return null; }
+    };
+    const journalRaw = () => saved(JOURNAL_KEY);
+    const today = () => dayOf(new Date());
+
+    const monthYear = (day: string) => {
+      const [y, m, dd] = day.split('-').map(Number);
+      return { line: `${dd} ${s.months[m - 1]} ${y}`, year: y, month: s.months[m - 1] };
+    };
+    const fill = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
+
+    function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    }
+
+    function field(list: HTMLElement, label: string, value: string) {
+      const wrap = el('div');
+      wrap.append(el('dt', '', label), el('dd', '', value));
+      list.append(wrap);
+    }
+
+    function draw(p: Passport, example: boolean) {
+      const c = d.coffees[p.pid];
+      sheet.replaceChildren();
+      sheet.style.setProperty('--lab', c.label);
+      sheet.style.setProperty('--ink', c.ink);
+      sheet.setAttribute('aria-label', fill(s.sheetLabel, { name: c.name }));
+      if (example) sheet.append(el('p', 'bp-example', `${s.example}: ${s.exampleNote}`));
+      const head = el('header', 'bp-head');
+      head.append(el('p', 'bp-code', p.code), el('h2', '', c.name), el('p', '', `${d.names.origins[p.origin]} · ${d.names.process[p.process]}`));
+      const roasted = monthYear(p.roast);
+      const best = monthYear(p.bestUntil);
+      const rest = monthYear(p.restUntil);
+      const harvest = monthYear(p.harvest);
+      const stageText = p.stage === 'resting' ? s.stageResting : p.stage === 'best' ? s.stageBest : s.stagePast;
+      const cupText = p.cups === 0 ? s.cupsNone : fill(p.cups === 1 ? s.cupsOne : s.cupsMany, { n: p.cups, score: (p.cupScore ?? 0).toFixed(1) });
+      const fields = el('dl', 'bp-fields');
+      field(fields, s.farm, s.farms[p.pid as keyof Copy['farms']]);
+      field(fields, s.origin, d.names.origins[p.origin]);
+      field(fields, s.process, d.names.process[p.process]);
+      field(fields, s.roast, d.names.roasts[p.roastLevel]);
+      field(fields, s.altitude, p.altitude);
+      field(fields, s.harvest, fill(s.harvestFmt, { month: harvest.month, year: harvest.year }));
+      field(fields, s.roasted, roasted.line);
+      field(fields, s.restUntil, rest.line);
+      field(fields, s.bestUntil, best.line);
+      field(fields, s.stage, stageText);
+      field(fields, s.cups, cupText);
+      const stamps = el('div', 'bp-stamps');
+      stamps.append(el('h3', '', s.stampsTitle));
+      const list = el('ul');
+      (['roasted', 'rested', 'peak', 'cupped'] as Stamp[]).forEach((k) => {
+        const on = p.stamps.includes(k);
+        const li = el('li', `bp-stamp${on ? '' : ' is-off'}`, on ? s.stamps[k] : `${s.stamps[k]}: ${s.stampLocked}`);
+        list.append(li);
+      });
+      stamps.append(list);
+      sheet.append(head, fields, stamps);
+    }
+
+    function say(text: string) { status.textContent = text; }
+
+    function run(raw: string) {
+      const r = readCode(raw, today());
+      if (!r.ok) { say(s.status[r.why]); return false; }
+      const p = passportFor(r.pid, r.roast, today(), journalRaw());
+      draw(p, false);
+      const name = d.coffees[p.pid].name;
+      say(fill(s.status.shown, { name, date: monthYear(p.roast).line }));
+      input.value = p.code;
+      history.replaceState(null, '', `#/passport?code=${encodeURIComponent(p.code)}`);
+      return true;
+    }
+
+    function drawBags() {
+      const bags = parseBags(saved(BEAN_KEY), today());
+      bagsBox.replaceChildren();
+      noBags.hidden = bags.length > 0;
+      bags.forEach((b) => {
+        const code = codeFor(b.pid, b.roast);
+        const btn = el('button', '', `${d.coffees[b.pid]?.name ?? b.pid} · ${code}`);
+        btn.type = 'button';
+        btn.addEventListener('click', () => run(code));
+        bagsBox.append(btn);
+      });
+    }
+
+    function showExample() {
+      const day = addDays(today(), -10);
+      draw(passportFor('weibdeh', day, today(), journalRaw()), true);
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!input.value.trim()) { say(s.status.format); input.focus(); return; }
+      run(input.value);
+    });
+
+    const fromHash = () => {
+      if (!location.hash.startsWith('#/passport')) return;
+      const code = new URLSearchParams(location.hash.split('?')[1] ?? '').get('code');
+      drawBags();
+      if (code) { input.value = code; run(code); } else { showExample(); }
+    };
+    window.addEventListener('hashchange', fromHash);
+    fromHash();
+    if (!sheet.childElementCount) { drawBags(); showExample(); }
+  }
+</script>
