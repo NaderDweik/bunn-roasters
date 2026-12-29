@@ -1,0 +1,340 @@
+---
+// View #/recipe: write a brew recipe and get a link, or open a shared link and play its pour timer.
+import { content, type Lang } from '../../site/content';
+import { BREWS, defaultRecipe } from './logic';
+import { en, ar } from './strings';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = content[lang];
+const s = lang === 'ar' ? ar : en;
+const brews = BREWS.map((b) => ({ id: b, name: t.names.brews[b] }));
+const start = defaultRecipe('filter');
+const data = JSON.stringify({ s, brews, lang, start });
+---
+<section class="bn-view kt-view" data-view="recipe" aria-labelledby="kt-h-recipe" hidden>
+  <div class="bn-wrap" data-rs={data}>
+    <div data-rs-write>
+      <p class="bn-kicker">{s.kicker}</p>
+      <h1 class="bn-h2" id="kt-h-recipe" tabindex="-1">{s.title}</h1>
+      <p class="kt-lead">{s.lead}</p>
+      <div class="kt-grid">
+        <form class="kt-card" data-rs-form novalidate>
+          <label class="kt-field">{s.method}
+            <select name="brew" data-rs-brew>
+              {brews.map((b) => <option value={b.id}>{b.name}</option>)}
+            </select>
+          </label>
+          <label class="kt-field">{s.dose}<input name="dose" type="number" inputmode="decimal" min="5" max="60" step="0.5" data-rs-dose /></label>
+          <label class="kt-field">{s.water}<input name="water" type="number" inputmode="numeric" min="10" max="2000" step="1" data-rs-water /></label>
+          <label class="kt-field">{s.name}<input name="name" maxlength="40" data-rs-name /></label>
+          <label class="kt-field">{s.note}<textarea name="note" rows="2" maxlength="140" data-rs-note></textarea></label>
+          <div class="kt-row"><button class="bn-btn bn-btn--orange" type="submit">{s.make}</button><button class="bn-btn bn-btn--line" type="button" data-rs-play>{s.play}</button></div>
+        </form>
+        <section class="kt-card" aria-labelledby="rs-pours-h">
+          <h2 id="rs-pours-h">{s.poursTitle}</h2>
+          <p>{s.poursText}</p>
+          <div data-rs-pours></div>
+          <button class="bn-btn bn-btn--line" type="button" data-rs-add>{s.addPour}</button>
+          <label class="kt-field" style="margin-top: 18px">{s.endAt}<input type="number" inputmode="numeric" min="1" max="1200" step="1" data-rs-end /></label>
+          <div class="kt-field" data-rs-link hidden>
+            <label for="rs-out">{s.linkLabel}</label>
+            <input id="rs-out" readonly data-rs-out />
+            <div class="kt-row"><button class="bn-btn bn-btn--orange" type="button" data-rs-copy>{s.copy}</button></div>
+          </div>
+        </section>
+        <section class="kt-card" data-rs-timer-write hidden aria-label={s.play}></section>
+      </div>
+      <p class="kt-status" role="status" data-rs-status></p>
+    </div>
+    <div data-rs-read hidden>
+      <p class="bn-kicker">{s.sharedKicker}</p>
+      <h1 class="bn-h2" id="kt-h-recipe-shared" tabindex="-1" data-rs-title>{s.sharedTitle}</h1>
+      <p class="kt-lead">{s.sharedLead}</p>
+      <div class="kt-grid" data-rs-shared></div>
+      <p class="kt-status" role="status" data-rs-read-status></p>
+      <p><button class="bn-btn bn-btn--line" type="button" data-rs-edit>{s.edit}</button></p>
+    </div>
+  </div>
+</section>
+
+<style is:global>
+  .rs-pours { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; }
+  .rs-pour { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
+  .rs-pour .kt-field { margin: 0; }
+  .rs-pour button { min-height: 46px; min-width: 44px; font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 10px; cursor: pointer; }
+  .rs-pour button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+  .rs-dial { display: grid; place-items: center; position: relative; width: min(100%, 300px); margin: 0 auto; }
+  .rs-dial svg { width: 100%; height: auto; display: block; }
+  .rs-dial__track { fill: none; stroke: color-mix(in srgb, currentColor 16%, transparent); stroke-width: 14; }
+  .rs-dial__fill { fill: none; stroke: var(--orange, #d9531e); stroke-width: 14; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 100px 100px; }
+  .rs-dial__text { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+  .rs-dial__big { font-family: var(--fd, serif); font-size: 2.2rem; line-height: 1; }
+  .rs-dial__small { margin-top: 6px; font-size: 15px; }
+  @media (prefers-reduced-motion: no-preference) { .rs-dial__fill { transition: stroke-dashoffset 0.25s linear; } }
+  .rs-steps { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8px; }
+  .rs-steps li { padding: 10px 12px; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 10px; }
+  .rs-steps li[aria-current='step'] { border: 2px solid var(--orange, currentColor); font-weight: 700; }
+  .rs-timer-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 16px; }
+  .rs-recipe dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 12px; }
+  .rs-recipe dt { opacity: 0.8; }
+  .rs-recipe dd { margin: 0; font-weight: 600; }
+  [data-rs-link][hidden], [data-rs-timer-write][hidden] { display: none; }
+</style>
+
+<script>
+  import { checkRecipe, defaultRecipe, phaseAt, poredAt, decodeRecipe, shareHash, type Recipe, type Pour } from './logic';
+  import type { en } from './strings';
+
+  type Copy = typeof en;
+  interface Data { s: Copy; brews: { id: string; name: string }[]; lang: 'en' | 'ar'; start: Recipe }
+
+  const root = document.querySelector<HTMLElement>('[data-rs]');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const d = JSON.parse(root.dataset.rs ?? '{}') as Data;
+    const s = d.s;
+    const q = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
+    const write = q<HTMLElement>('[data-rs-write]');
+    const read = q<HTMLElement>('[data-rs-read]');
+    const form = q<HTMLFormElement>('[data-rs-form]');
+    const brew = q<HTMLSelectElement>('[data-rs-brew]');
+    const dose = q<HTMLInputElement>('[data-rs-dose]');
+    const water = q<HTMLInputElement>('[data-rs-water]');
+    const nameIn = q<HTMLInputElement>('[data-rs-name]');
+    const noteIn = q<HTMLTextAreaElement>('[data-rs-note]');
+    const endIn = q<HTMLInputElement>('[data-rs-end]');
+    const poursBox = q<HTMLElement>('[data-rs-pours]');
+    const status = q<HTMLElement>('[data-rs-status]');
+    const linkBox = q<HTMLElement>('[data-rs-link]');
+    const out = q<HTMLInputElement>('[data-rs-out]');
+    const timerWrite = q<HTMLElement>('[data-rs-timer-write]');
+    const shared = q<HTMLElement>('[data-rs-shared]');
+    const readStatus = q<HTMLElement>('[data-rs-read-status]');
+    const readTitle = q<HTMLElement>('[data-rs-title]');
+    let timerStop: (() => void) | null = null;
+
+    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    };
+    const fill = (text: string, v: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
+
+    // ---- writer ----
+    function addPourRow(p: Pour, idx: number) {
+      const row = el('div', 'rs-pour');
+      const at = el('label', 'kt-field', s.pourAt);
+      const atIn = el('input');
+      Object.assign(atIn, { type: 'number', min: 0, max: 900, step: 1, value: String(p.at), inputMode: 'numeric' });
+      atIn.dataset.rsAt = '';
+      at.append(atIn);
+      const to = el('label', 'kt-field', s.pourTo);
+      const toIn = el('input');
+      Object.assign(toIn, { type: 'number', min: 1, max: 2000, step: 1, value: String(p.to), inputMode: 'numeric' });
+      toIn.dataset.rsTo = '';
+      to.append(toIn);
+      const del = el('button', '', '×');
+      del.type = 'button';
+      del.setAttribute('aria-label', fill(s.removePour, { n: idx + 1 }));
+      del.addEventListener('click', () => { row.remove(); renumber(); });
+      row.append(at, to, del);
+      poursBox.append(row);
+    }
+    function renumber() {
+      poursBox.querySelectorAll<HTMLButtonElement>('.rs-pour button').forEach((b, i) => b.setAttribute('aria-label', fill(s.removePour, { n: i + 1 })));
+    }
+    function setForm(r: Recipe) {
+      brew.value = r.brew;
+      dose.value = String(r.dose);
+      water.value = String(r.water);
+      nameIn.value = r.name;
+      noteIn.value = r.note;
+      endIn.value = String(r.end);
+      poursBox.replaceChildren();
+      r.pours.forEach((p, i) => addPourRow(p, i));
+    }
+    function readForm(): unknown {
+      const pours = Array.from(poursBox.querySelectorAll<HTMLElement>('.rs-pour')).map((row) => [
+        Number(row.querySelector<HTMLInputElement>('[data-rs-at]')!.value),
+        Number(row.querySelector<HTMLInputElement>('[data-rs-to]')!.value),
+      ]);
+      return { v: 1, m: brew.value, d: Number(dose.value), w: Number(water.value), p: pours, e: Number(endIn.value), n: nameIn.value.trim(), s: noteIn.value.trim() };
+    }
+    function say(text: string) { status.textContent = text; }
+
+    /** the recipe as typed, or null with a message: the same checks as an opened link */
+    function current(): Recipe | null {
+      const r = checkRecipe(readForm());
+      if (!r) say(s.invalid);
+      return r;
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const r = current();
+      if (!r) return;
+      out.value = `${location.origin}${location.pathname}${shareHash(r)}`;
+      linkBox.hidden = false;
+      say('');
+      out.focus();
+      out.select();
+    });
+
+    q<HTMLButtonElement>('[data-rs-copy]').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(out.value);
+        say(s.copied);
+      } catch {
+        out.select();
+        say(s.copyFail);
+      }
+    });
+
+    q<HTMLButtonElement>('[data-rs-add]').addEventListener('click', () => {
+      const n = poursBox.querySelectorAll('.rs-pour').length;
+      if (n >= 8) { say(s.invalid); return; }
+      const last = readForm() as { p: number[][] };
+      const lastTo = last.p.at(-1)?.[1] ?? 0;
+      addPourRow({ at: (last.p.at(-1)?.[0] ?? 0) + 30, to: Math.min(2000, lastTo + 50) }, n);
+    });
+
+    q<HTMLButtonElement>('[data-rs-play]').addEventListener('click', () => {
+      const r = current();
+      if (!r) return;
+      timerWrite.hidden = false;
+      mountTimer(timerWrite, r);
+      timerWrite.scrollIntoView({ block: 'nearest' });
+    });
+
+    brew.addEventListener('change', () => {
+      const r = defaultRecipe(brew.value as Recipe['brew']);
+      setForm({ ...r, name: nameIn.value, note: noteIn.value });
+      say('');
+    });
+
+    // ---- timer ----
+    function mountTimer(box: HTMLElement, r: Recipe) {
+      timerStop?.();
+      box.replaceChildren();
+      const C = 2 * Math.PI * 90;
+      const dial = el('div', 'rs-dial');
+      dial.innerHTML = `<svg viewBox="0 0 200 200" aria-hidden="true"><circle class="rs-dial__track" cx="100" cy="100" r="90"/><circle class="rs-dial__fill" cx="100" cy="100" r="90" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg>`;
+      const fillEl = dial.querySelector<SVGCircleElement>('.rs-dial__fill')!;
+      const text = el('div', 'rs-dial__text');
+      const big = el('span', 'rs-dial__big', '0 g');
+      const small = el('span', 'rs-dial__small', s.ready);
+      text.append(big, small);
+      dial.append(text);
+      const steps = el('ol', 'rs-steps');
+      steps.setAttribute('aria-label', s.poursTitle);
+      r.pours.forEach((p, i) => steps.append(el('li', '', fill(s.step, { n: i + 1, at: clock(p.at), to: p.to }))));
+      const row = el('div', 'rs-timer-row');
+      const go = el('button', 'bn-btn bn-btn--orange', s.start);
+      go.type = 'button';
+      const reset = el('button', 'bn-btn bn-btn--line', s.reset);
+      reset.type = 'button';
+      row.append(go, reset);
+      const live = el('p', 'kt-status');
+      live.setAttribute('aria-live', 'polite');
+      box.append(dial, steps, row, live);
+
+      let elapsed = 0;
+      let runningSince: number | null = null;
+      let lastPhase = '';
+      let tick: number | undefined;
+      const clockNow = () => elapsed + (runningSince === null ? 0 : (performance.now() - runningSince) / 1000);
+
+      function halt() {
+        if (runningSince !== null) { elapsed = clockNow(); runningSince = null; }
+        if (tick !== undefined) clearInterval(tick);
+        tick = undefined;
+        go.textContent = s.start;
+      }
+      function draw() {
+        const t = clockNow();
+        const phase = phaseAt(r, t);
+        const key = phase.kind === 'pour' ? `pour${phase.pour}` : phase.kind;
+        big.textContent = fill(s.poured, { g: poredAt(r, t), total: r.water });
+        const pourIdx = phase.kind === 'pour' ? phase.pour : -1;
+        small.textContent = phase.kind === 'wait' ? s.wait
+          : phase.kind === 'pour' ? fill(s.pourNow, { to: r.pours[phase.pour].to })
+          : phase.kind === 'drip' ? s.drip : s.done;
+        Array.from(steps.children).forEach((li, i) => li.setAttribute('aria-current', i === pourIdx ? 'step' : 'false'));
+        fillEl.style.strokeDashoffset = String(C * (1 - Math.min(1, t / r.end)));
+        if (key !== lastPhase) { live.textContent = small.textContent ?? ''; lastPhase = key; }
+        if (phase.kind === 'done' && runningSince !== null) halt();
+      }
+      function togglePlay() {
+        if (runningSince !== null) { halt(); draw(); return; }
+        if (clockNow() >= r.end) { elapsed = 0; lastPhase = ''; }
+        runningSince = performance.now();
+        tick = window.setInterval(draw, 250);
+        go.textContent = s.pause;
+        draw();
+      }
+      go.addEventListener('click', togglePlay);
+      reset.addEventListener('click', () => {
+        halt();
+        elapsed = 0; lastPhase = '';
+        draw();
+        live.textContent = '';
+      });
+      timerStop = halt;
+      draw();
+    }
+
+    const clock = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+
+    // ---- shared link ----
+    function showShared() {
+      const payload = new URLSearchParams(location.hash.split('?')[1] ?? '').get('d') ?? '';
+      const r = payload ? decodeRecipe(payload) : null;
+      read.hidden = false;
+      write.hidden = true;
+      shared.replaceChildren();
+      if (!r) {
+        readStatus.textContent = s.broken;
+        return;
+      }
+      readStatus.textContent = '';
+      const card = el('section', 'kt-card rs-recipe');
+      card.append(el('h2', '', r.name || s.nameFallback));
+      const list = el('dl');
+      const row = (k: string, v: string) => { list.append(el('dt', '', k), el('dd', '', v)); };
+      row(s.method, d.brews.find((b) => b.id === r.brew)?.name ?? r.brew);
+      row(s.dose, `${r.dose} ${s.gram}`);
+      row(s.water, `${r.water} ${s.gram}`);
+      row(s.endAt, String(r.end));
+      card.append(list);
+      if (r.note) card.append(el('p', '', r.note));
+      const timer = el('section', 'kt-card');
+      timer.setAttribute('aria-label', s.sharedTitle);
+      shared.append(card, timer);
+      mountTimer(timer, r);
+      readTitle.focus();
+    }
+
+    q<HTMLButtonElement>('[data-rs-edit]').addEventListener('click', () => {
+      history.replaceState(null, '', '#/recipe');
+      showWriter();
+    });
+
+    function showWriter() {
+      read.hidden = true;
+      write.hidden = false;
+      timerStop?.();
+    }
+
+    const route = () => {
+      if (!location.hash.startsWith('#/recipe')) return;
+      if (location.hash.includes('d=')) showShared();
+      else showWriter();
+    };
+    window.addEventListener('hashchange', route);
+
+    setForm(d.start);
+    route();
+  }
+</script>
