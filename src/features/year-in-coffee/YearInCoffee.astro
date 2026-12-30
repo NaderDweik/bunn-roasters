@@ -1,0 +1,201 @@
+---
+// View #/year: a recap card of the year's bags, origins and cups, drawn on a canvas and downloaded as a PNG.
+import { content, products, type Lang } from '../../site/content';
+import { meta } from '../../site/meta';
+import { en, ar } from './strings';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = content[lang];
+const s = lang === 'ar' ? ar : en;
+const coffees = Object.fromEntries(products.map((p) => [p.id, t.coffees[p.id].name]));
+const data = JSON.stringify({ s, origins: t.names.origins, coffees, brand: meta.name[lang], lang, pids: products.map((p) => p.id) });
+---
+<section class="bn-view kt-view" data-view="year" aria-labelledby="kt-h-year" hidden>
+  <div class="bn-wrap" data-yc={data}>
+    <p class="bn-kicker">{s.kicker}</p>
+    <h1 class="bn-h2" id="kt-h-year" tabindex="-1">{s.title}</h1>
+    <p class="kt-lead">{s.lead}</p>
+    <div class="kt-grid">
+      <section class="kt-card" aria-labelledby="yc-pick-h">
+        <h2 id="yc-pick-h">{s.yearLabel}</h2>
+        <div class="kt-row" role="radiogroup" aria-labelledby="yc-pick-h" data-yc-years></div>
+        <p class="yc-note" data-yc-note hidden></p>
+        <div class="kt-row" style="margin-top: 18px">
+          <button class="bn-btn bn-btn--orange" type="button" data-yc-download>{s.download}</button>
+        </div>
+        <a class="yc-dl" data-yc-link hidden>{s.download}</a>
+      </section>
+      <figure class="yc-fig kt-card">
+        <canvas class="yc-canvas" width="1080" height="1350" data-yc-canvas aria-label={s.cardTitle} role="img"></canvas>
+      </figure>
+    </div>
+    <p class="kt-status" role="status" data-yc-status></p>
+  </div>
+</section>
+
+<style is:global>
+  .yc-note { margin: 12px 0 0; font-size: 14px; line-height: 1.5; }
+  .yc-fig { margin: 0; }
+  .yc-canvas { display: block; width: 100%; height: auto; border-radius: 10px; }
+  .kt-view .yc-pick { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid currentColor; border-radius: 999px; cursor: pointer; }
+  .kt-view .yc-pick input { width: 18px; height: 18px; accent-color: currentColor; }
+  .kt-view .yc-pick:has(input:checked) { background: var(--orange, #d9531e); color: #fff; border-color: transparent; }
+  .kt-view .yc-pick:has(input:focus-visible) { outline: 3px solid currentColor; outline-offset: 3px; }
+  .yc-dl { display: none; }
+  .yc-dl:not([hidden]) { display: none; }
+</style>
+
+<script>
+  import { parseBags, BEAN_KEY, dayOf } from '../bean-clock/logic';
+  import { parseEntries } from '../tasting-journal/logic';
+  import { JOURNAL_KEY } from '../batch-passport/logic';
+  import { recapFor, SAMPLE, yearChoices, type Recap } from './logic';
+  import type { en } from './strings';
+
+  type Copy = typeof en;
+  interface Data { s: Copy; origins: Record<string, string>; coffees: Record<string, string>; brand: string; lang: 'en' | 'ar'; pids: string[] }
+
+  const root = document.querySelector<HTMLElement>('[data-yc]');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const d = JSON.parse(root.dataset.yc ?? '{}') as Data;
+    const s = d.s;
+    const q = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
+    const years = q<HTMLElement>('[data-yc-years]');
+    const note = q<HTMLElement>('[data-yc-note]');
+    const canvas = q<HTMLCanvasElement>('[data-yc-canvas]');
+    const download = q<HTMLButtonElement>('[data-yc-download]');
+    const link = q<HTMLAnchorElement>('[data-yc-link]');
+    const status = q<HTMLElement>('[data-yc-status]');
+    const W = 1080;
+    const H = 1350;
+    const ESP = '#2a1810';
+    const KRAFT = '#e7d6b8';
+    const PAPER = '#f6eddc';
+    const ORANGE = '#d9531e';
+    const isAr = d.lang === 'ar';
+    const serif = isAr ? '"El Messiri", "Almarai", serif' : '"Young Serif", Georgia, serif';
+    const body = isAr ? '"Almarai", system-ui, sans-serif' : '"Work Sans", system-ui, sans-serif';
+    const mono = '"Courier Prime", monospace';
+
+    let recap: Recap | null = null;
+
+    // Saved text, read on use. A blocked or corrupt store means nothing saved.
+    const saved = (key: string): unknown => {
+      try { return JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { return null; }
+    };
+    const today = () => dayOf(new Date());
+
+    function load(year: number): Recap {
+      const bags = parseBags(saved(BEAN_KEY), today());
+      const entries = parseEntries(saved(JOURNAL_KEY), d.pids);
+      const r = recapFor(year, bags, entries);
+      return r;
+    }
+
+    // ---- drawing ----
+    const edge = (x: number) => (isAr ? W - x : x);
+    const align = isAr ? 'right' : 'left';
+
+    function text(ctx: CanvasRenderingContext2D, str: string, x: number, y: number, font: string, color: string, alignTo: CanvasTextAlign = align) {
+      ctx.font = font;
+      ctx.fillStyle = color;
+      ctx.textAlign = alignTo;
+      ctx.fillText(str, edge(x), y);
+    }
+
+    function paint(year: number, r: Recap) {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) { status.textContent = s.noCanvas; return; }
+      ctx.direction = isAr ? 'rtl' : 'ltr';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = ESP;
+      ctx.fillRect(0, 0, W, H);
+      const sample = !r.hasData;
+      const left = 84;
+      if (sample) {
+        ctx.fillStyle = ORANGE;
+        ctx.fillRect(edge(left), 70, isAr ? -260 : 260, 56);
+        text(ctx, s.example, left + 26, 108, `700 26px ${mono}`, PAPER);
+      }
+      text(ctx, s.cardTitle, left, 220, `400 40px ${serif}`, KRAFT);
+      text(ctx, String(year), left, 370, `400 190px ${serif}`, PAPER);
+      text(ctx, d.brand, W - left, 220, `400 30px ${serif}`, KRAFT, isAr ? 'left' : 'right');
+      ctx.fillStyle = ORANGE;
+      ctx.fillRect(edge(left), 420, isAr ? -920 : 920, 6);
+
+      const stats: [string, string][] = [[String(r.bags), s.bags], [String(r.origins.length), s.origins], [String(r.cups), s.cups]];
+      stats.forEach(([n, label], i) => {
+        const x = left + i * 320;
+        text(ctx, n, x, 580, `400 120px ${serif}`, PAPER);
+        text(ctx, label, x, 640, `400 26px ${body}`, KRAFT);
+      });
+
+      const fav = r.favourite ? `${d.coffees[r.favourite.pid] ?? r.favourite.pid}` : s.none;
+      text(ctx, s.favourite, left, 760, `400 26px ${body}`, KRAFT);
+      text(ctx, fav, left, 818, `400 50px ${serif}`, PAPER);
+
+      text(ctx, s.fromTitle, left, 920, `700 26px ${body}`, KRAFT);
+      const max = Math.max(1, ...r.origins.map((o) => o.bags + o.cups));
+      r.origins.slice(0, 5).forEach((o, i) => {
+        const y = 975 + i * 58;
+        text(ctx, d.origins[o.origin] ?? o.origin, left, y, `400 30px ${body}`, PAPER);
+        const barMax = 520;
+        const w = Math.max(10, Math.round(((o.bags + o.cups) / max) * barMax));
+        ctx.fillStyle = ORANGE;
+        ctx.fillRect(edge(left + 300), y - 26, isAr ? -w : w, 30);
+        text(ctx, String(o.bags + o.cups), left + 300 + w + 18, y, `700 28px ${mono}`, PAPER);
+      });
+
+      text(ctx, s.byline, left, H - 90, `400 26px ${mono}`, KRAFT);
+      if (sample) text(ctx, s.sampleCard, left, H - 52, `400 22px ${body}`, KRAFT);
+    }
+
+    async function render() {
+      recap = load(years.dataset.year ? Number(years.dataset.year) : yearChoices(today())[0]);
+      const r = recap.hasData ? recap : { ...SAMPLE, year: recap.year };
+      note.hidden = recap.hasData;
+      note.textContent = recap.hasData ? '' : s.emptyNote;
+      status.textContent = s.preparing;
+      try {
+        await document.fonts.ready;
+      } catch { /* draw with the fallback fonts */ }
+      paint(recap.year, r as Recap);
+      status.textContent = s.ready;
+    }
+
+    const [first, second] = yearChoices(today());
+    [first, second].forEach((y, i) => {
+      const label = document.createElement('label');
+      label.className = 'yc-pick';
+      const input = document.createElement('input');
+      Object.assign(input, { type: 'radio', name: 'yc-year', value: String(y), checked: i === 0 });
+      input.addEventListener('change', () => {
+        years.dataset.year = String(y);
+        void render();
+      });
+      const span = document.createElement('span');
+      span.textContent = String(y);
+      label.append(input, span);
+      years.append(label);
+    });
+    years.dataset.year = String(first);
+
+    download.addEventListener('click', () => {
+      canvas.toBlob((blob) => {
+        if (!blob) { status.textContent = s.noCanvas; return; }
+        const url = URL.createObjectURL(blob);
+        link.href = url;
+        link.download = `bunn-roasters-${recap?.year ?? first}.png`;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        status.textContent = s.downloaded;
+      }, 'image/png');
+    });
+
+    const show = () => { if (location.hash.startsWith('#/year')) void render(); };
+    window.addEventListener('hashchange', show);
+    show();
+  }
+</script>
