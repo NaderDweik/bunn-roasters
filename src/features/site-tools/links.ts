@@ -7,4 +7,5 @@ export const toolLinks: ToolLink[] = [
   { hash: '#/privacy', en: 'Your data', ar: 'بياناتك' },
   { hash: '#/passport', en: 'Batch passport', ar: 'جواز الدفعة' },
   { hash: '#/recipe', en: 'Share a recipe', ar: 'شارك وصفة' },
+  { hash: '#/year', en: 'Year in coffee', ar: 'سنتي مع القهوة' },
 ];
