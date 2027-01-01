@@ -45,6 +45,7 @@ export const meta: DemoMeta = {
       'Recipe share: write a brew recipe and send it by link, so a friend can play its pour timer',
       'Year in coffee: a recap card of your bags, origins and cups, downloaded as a PNG',
       'Tasting sessions: live places for the next two weeks, from the site\'s own API',
+      'Session booking with a code in one short form',
     ],
     ar: [
       'متجر مع تصفية حسب المنشأ والتحميص وطريقة التحضير',
@@ -73,6 +74,7 @@ export const meta: DemoMeta = {
       'شارك وصفة: اكتب الجرعة والماء والصبّات، وأرسل الرابط ليتبع صديقك مؤقت الصبّ',
       'سنتي مع القهوة: بطاقة تلخص أكياس السنة ومصادرها وأكوابها، تنزلها صورة PNG',
       'جلسات التذوّق: الأماكن المتبقية مباشرةً لأسبوعين قادمين',
+      'حجز الجلسات بنموذج قصير مع رمز للحجز',
     ],
   },
   views: ['', 'shop', 'subscribe', 'story', 'checkout', 'brew', 'quiz', 'wheel', 'journal', 'compare', 'cost', 'gift', 'clock', 'grind', 'roast', 'comfort', 'offline', 'privacy', 'passport', 'recipe', 'year', 'sessions'],
